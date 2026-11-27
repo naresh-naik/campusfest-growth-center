@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, CheckSquare, X } from 'lucide-react';
 import type { BetItem, CampaignRecord, TaskDraft } from '../types/gc';
 
@@ -34,8 +34,12 @@ export const CreateTaskConfirmModal: React.FC<CreateTaskConfirmModalProps> = ({
   const [campaign, setCampaign] = useState('');
   const [notes, setNotes] = useState('');
 
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     if (!draft) return;
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setTitle(draft.title);
     setOwner(
       TEAM_OWNERS.includes(draft.owner as (typeof TEAM_OWNERS)[number])
@@ -47,7 +51,24 @@ export const CreateTaskConfirmModal: React.FC<CreateTaskConfirmModalProps> = ({
     setBetId(draft.bet_id);
     setCampaign(draft.campaign || '');
     setNotes(draft.notes);
-  }, [draft]);
+
+    const timer = window.setTimeout(() => {
+      titleInputRef.current?.focus();
+    }, 0);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', handleKeyDown);
+      previousFocusRef.current?.focus();
+    };
+  }, [draft, onCancel]);
 
   if (!draft) return null;
 
@@ -93,10 +114,12 @@ export const CreateTaskConfirmModal: React.FC<CreateTaskConfirmModalProps> = ({
 
         <form onSubmit={handleSubmit} className="p-4 space-y-3 text-xs">
           <div>
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="modal-task-title" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Task title
             </label>
             <input
+              ref={titleInputRef}
+              id="modal-task-title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}

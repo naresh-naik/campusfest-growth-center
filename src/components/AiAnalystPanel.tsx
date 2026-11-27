@@ -190,8 +190,6 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
       setServerStatus(st);
       if (!st.geminiConfigured && st.groqConfigured) {
         setProvider('groq');
-      } else if (!st.geminiConfigured && !st.groqConfigured) {
-        setShowKeyForm(true);
       }
     });
     return () => {
@@ -410,17 +408,17 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
                 title={
                   sessionKeys[provider]
                     ? `Session ${provider} key active (click to manage)`
-                    : `Set session ${provider} API key`
+                    : `Configure ${provider} API key for Metrics Q&A`
                 }
-                aria-label="Configure session API key"
+                aria-label="Configure Metrics Q&A API key"
                 className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md cursor-pointer transition-colors border ${
                   sessionKeys[provider]
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900'
-                    : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900'
+                    : 'bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900'
                 }`}
               >
                 <KeyRound className="w-2.5 h-2.5" />
-                <span>{sessionKeys[provider] ? 'Session key' : 'Set key'}</span>
+                <span>{sessionKeys[provider] ? 'Key active' : 'Metrics Q&A key'}</span>
               </button>
             )}
             {currentServerConfigured && (
@@ -570,10 +568,17 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
               <p className="leading-relaxed text-[11px] text-slate-600 dark:text-slate-400">
                 Figures pull from live campaign data, saved edits, and tasks. Proposed tasks wait for your confirmation.
               </p>
-              {!currentConnected && serverStatus !== null && (
-                <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300 pt-0.5">
-                  Add a {provider === 'groq' ? 'Groq' : 'Gemini'} key above (or switch provider) to run queries.
-                </p>
+              {!currentConnected && serverStatus !== null && !showKeyForm && (
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowKeyForm(true)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-amber-100 hover:bg-amber-200 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 border border-amber-300 dark:border-amber-800 cursor-pointer"
+                  >
+                    <KeyRound className="w-3 h-3" />
+                    <span>Connect {provider === 'groq' ? 'Groq' : 'Gemini'} key for Metrics Q&amp;A</span>
+                  </button>
+                </div>
               )}
             </div>
 

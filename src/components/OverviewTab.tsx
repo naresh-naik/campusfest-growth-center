@@ -17,6 +17,7 @@ interface OverviewTabProps {
   spendSeries: SeriesResult;
   createdTaskKeys: Record<string, string>;
   onRequestCreateTask: (finding: DiagnoseFinding, key: string) => void;
+  onOpenCampaign?: (campaignName: string) => void;
 }
 
 export const OverviewTab: React.FC<OverviewTabProps> = ({
@@ -26,6 +27,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   spendSeries,
   createdTaskKeys,
   onRequestCreateTask,
+  onOpenCampaign,
 }) => {
   const { funnel, target, vs_target, projection } = overview;
   const showPostEventRate = funnel.show_rate_confirmed !== null;
@@ -33,48 +35,74 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const dayEntries = Object.entries(funnel.unique_visitors_by_day).sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0
   );
+  const goalGap = target.unique_external_visitors_goal - funnel.verified_unique_visitors;
+  const allExternalRegRate =
+    funnel.identified_external_people > 0
+      ? funnel.registrations / funnel.identified_external_people
+      : null;
 
   return (
     <div className="space-y-5 animate-fade-up">
-      {/* Editorial Snapshot Summary Line */}
-      <div className="rounded-xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+      {/* Decision-First Snapshot Headline */}
+      <section
+        aria-label="Attendance goal summary"
+        className="rounded-xl border border-stone-200 dark:border-slate-800 border-l-4 border-l-[#14532D] bg-white dark:bg-slate-900 px-4 py-3.5 sm:px-5 space-y-1.5"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-50">
+            {funnel.verified_unique_visitors > 0
+              ? goalGap > 0
+                ? `${formatNumber(goalGap)} visitors short of goal`
+                : goalGap === 0
+                ? 'Attendance goal met exactly'
+                : `${formatNumber(Math.abs(goalGap))} visitors above goal`
+              : projection
+              ? `Projected ${formatNumber(projection.projected_verified_visitors_excl_walkins)} visitors vs ${formatNumber(target.unique_external_visitors_goal)} target`
+              : `${formatNumber(funnel.registrations)} registrations ahead of 12 Apr 2025`}
+          </h2>
+          <span className="text-[11px] font-mono text-slate-600 dark:text-slate-400">
+            {funnel.verified_admission_events > 0
+              ? `${formatNumber(funnel.verified_admission_events)} verified scans · ${formatNumber(funnel.excluded_non_external_admissions)} staff/internal excluded`
+              : `Snapshot: ${funnel.as_of.slice(0, 10)}`}
+          </span>
+        </div>
+
+        <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
           {funnel.verified_unique_visitors > 0 ? (
-            <span>
-              <strong className="text-slate-900 dark:text-slate-100">
-                {formatNumber(funnel.verified_unique_visitors)} verified external visitors
-              </strong>{' '}
-              attended across{' '}
+            <>
+              <strong>{formatNumber(funnel.verified_unique_visitors)} verified visitors</strong> against a target of{' '}
+              <strong>{formatNumber(target.unique_external_visitors_goal)}</strong> ({formatPct(vs_target.visitors_pct, 1)}).{' '}
               {dayEntries.map(([day, count], i) => (
                 <React.Fragment key={day}>
-                  {i > 0 && ' and '}
-                  <strong>{formatShortDate(day)}</strong> ({formatNumber(count)})
+                  {i > 0 && ' · '}
+                  {formatShortDate(day)}: {formatNumber(count)}
                 </React.Fragment>
               ))}
-              {funnel.visitors_both_days > 0 && (
-                <>
-                  {' '}
-                  — <strong className="text-[#3C78D8] dark:text-blue-400">{formatNumber(funnel.visitors_both_days)}</strong> on both days.
-                </>
-              )}
-            </span>
+              {funnel.visitors_both_days > 0 && ` · ${formatNumber(funnel.visitors_both_days)} attended both days`}
+              .
+            </>
+          ) : projection ? (
+            <>
+              <strong>Actual attendance:</strong> {formatNumber(funnel.verified_unique_visitors)} (event opens 12 Apr 2025) ·{' '}
+              <strong>Observed:</strong> {formatNumber(funnel.registrations)} registrations ({projection.recent_registrations_per_day}/day 14d pace) ·{' '}
+              <strong>Assumed:</strong> {formatPct(projection.assumed_show_rate, 0)} show rate (excl. walk-ins).
+            </>
           ) : (
-            <span>
-              <strong className="text-slate-900 dark:text-slate-100">
-                {formatNumber(funnel.registrations)} registrations
-              </strong>{' '}
-              recorded ({formatNumber(funnel.status_at_doors.confirmed)} confirmed at doors,{' '}
-              {formatNumber(funnel.status_at_doors.waitlisted)} waitlisted) ahead of{' '}
-              <strong>12 Apr 2025</strong> opening.
-            </span>
+            <>
+              {formatNumber(funnel.registrations)} registrations recorded ({formatNumber(funnel.status_at_doors.confirmed)} confirmed at doors,{' '}
+              {formatNumber(funnel.status_at_doors.waitlisted)} waitlisted).
+            </>
           )}
-        </div>
-        <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-          {funnel.verified_admission_events > 0
-            ? `${formatNumber(funnel.verified_admission_events)} verified scans · ${formatNumber(funnel.excluded_non_external_admissions)} staff/internal excluded`
-            : `Snapshot: ${funnel.doors_snapshot.slice(0, 10)}`}
-        </span>
-      </div>
+        </p>
+      </section>
+
+      {/* Top Decisions Directly Below Headline */}
+      <AttentionList
+        diagnose={diagnose}
+        createdKeys={createdTaskKeys}
+        onRequestCreateTask={onRequestCreateTask}
+        onOpenCampaign={onOpenCampaign}
+      />
 
       {/* Projection Banner (pre-event only, when GC.overview().projection exists) */}
       {projection && (
@@ -160,8 +188,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             goalText={`Goal ${formatNumber(target.registration_goal)} · ${formatPct(vs_target.registrations_pct, 0)}`}
             progress={vs_target.registrations_pct}
             footnote={
-              funnel.reg_per_identified != null
-                ? `${formatPct(funnel.reg_per_identified, 0)} reg/identified · ${formatNumber(funnel.identified_external_people)} identified`
+              allExternalRegRate != null
+                ? `${formatPct(allExternalRegRate, 1)} of ${formatNumber(funnel.identified_external_people)} all-external identified`
                 : `${formatNumber(funnel.identified_external_people)} identified external people`
             }
           />
@@ -250,13 +278,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         <FunnelChart funnel={funnel} />
         <WeeklyComboChart regSeries={regSeries} spendSeries={spendSeries} />
       </div>
-
-      {/* What needs attention */}
-      <AttentionList
-        diagnose={diagnose}
-        createdKeys={createdTaskKeys}
-        onRequestCreateTask={onRequestCreateTask}
-      />
     </div>
   );
 };

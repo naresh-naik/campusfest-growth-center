@@ -15,7 +15,6 @@ export const SUGGESTION_CHIPS = [
   'Which campaign should we cut, and where should the money go?',
   'Why did we miss the 2,200 visitor goal?',
   'How many people came on day 2 only?',
-  'Which colleges sent the most attendees?',
   'If squads cost ₹85 per person, what happens to the 2027 forecast?',
   'What is overdue, and who owns it?',
 ] as const;

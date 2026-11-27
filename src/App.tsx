@@ -24,12 +24,14 @@ import { loadStartupData, type LoadedStartupData } from './utils/dataLoader';
 import { formatINR } from './utils/format';
 import {
   exportCollectionsJson,
+  hasPendingLocalSync,
   hydrateCollectionsFromSupabase,
   loadPersistedCollections,
   parseImportedCollections,
   resetAllCollections,
   saveAllCollections,
   saveCollection,
+  setPendingLocalSync,
   syncBetUpdate,
   syncCampaignEditDelete,
   syncCampaignEditUpsert,
@@ -41,8 +43,10 @@ import {
   syncTaskDelete,
   syncTaskUpsert,
   toGCEdits,
-  type StorageMode,
+  type SyncResult,
+  type SyncStatus,
 } from './utils/storage';
+import { isSupabaseConfigured } from './utils/supabaseClient';
 
 const MIN_DATE = '2025-01-15';
 const MAX_DATE = '2025-04-20';
@@ -86,7 +90,10 @@ export function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [collections, setCollections] = useState<PersistedCollections | null>(null);
   const [storageAvailable, setStorageAvailable] = useState(true);
-  const [storageMode, setStorageMode] = useState<StorageMode>('localStorage');
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('saved_locally');
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [pendingRetry, setPendingRetry] = useState<{ label: string; run: () => Promise<void> } | null>(null);
+  const [focusedCampaignName, setFocusedCampaignName] = useState<string | null>(null);
 
   const [asOf, setAsOf] = useState<string>(DEFAULT_DATE);
   const [activeTab, setActiveTab] = useState<TabId>('overview');
@@ -118,13 +125,16 @@ export function App() {
         setStartup(data);
         setCollections(persisted.collections);
         setStorageAvailable(persisted.storageAvailable);
-        setStorageMode(persisted.storageAvailable ? 'localStorage' : 'memory');
+        setSyncStatus(persisted.storageAvailable ? 'saved_locally' : 'memory');
 
         const hydrated = await hydrateCollectionsFromSupabase(data.seed);
         if (cancelled) return;
         if (hydrated.synced) {
           setCollections(hydrated.collections);
-          setStorageMode('supabase');
+          setSyncStatus('synced');
+        } else if (hasPendingLocalSync() && isSupabaseConfigured) {
+          setSyncStatus('sync_error');
+          setSyncError('Unsynced local changes from a prior session');
         }
       })
       .catch((err: unknown) => {
@@ -193,6 +203,43 @@ export function App() {
     showToast('ok', 'Exported all 5 collections as JSON.');
   };
 
+  const runRemoteSync = useCallback(
+    async (
+      syncFn: () => Promise<SyncResult>,
+      syncedMsg: string,
+      localMsg: string,
+      retryLabel: string
+    ) => {
+      if (!isSupabaseConfigured) {
+        setSyncStatus(storageAvailable ? 'saved_locally' : 'memory');
+        setSyncError(null);
+        setPendingRetry(null);
+        showToast('ok', localMsg);
+        return;
+      }
+      const res = await syncFn();
+      if (res.ok) {
+        setPendingLocalSync(false);
+        setSyncStatus('synced');
+        setSyncError(null);
+        setPendingRetry(null);
+        showToast('ok', syncedMsg);
+      } else {
+        setPendingLocalSync(true);
+        setSyncStatus('sync_error');
+        setSyncError(res.error ?? 'Remote sync failed');
+        setPendingRetry({
+          label: retryLabel,
+          run: async () => {
+            await runRemoteSync(syncFn, syncedMsg, localMsg, retryLabel);
+          },
+        });
+        showToast('err', `Saved locally only — remote sync failed (${res.error ?? 'server error'}). Use Retry to sync.`);
+      }
+    },
+    [showToast, storageAvailable]
+  );
+
   const handleImport = async (file: File) => {
     try {
       const text = await file.text();
@@ -200,22 +247,30 @@ export function App() {
       saveAllCollections(imported);
       setCollections(imported);
       setCreatedTaskKeys({});
-      void syncReplaceAllToSupabase(imported);
-      showToast('ok', `Imported ${imported.tasks.length} tasks and ${imported.bets.length} bets.`);
+      await runRemoteSync(
+        () => syncReplaceAllToSupabase(imported),
+        `Imported & synced ${imported.tasks.length} tasks and ${imported.bets.length} bets.`,
+        `Imported ${imported.tasks.length} tasks and ${imported.bets.length} bets locally.`,
+        'Retry import sync'
+      );
     } catch (err: unknown) {
       showToast('err', err instanceof Error ? err.message : 'Could not import JSON file.');
     }
   };
 
-  const handleReset = () => {
+  const handleReset = async () => {
     if (!startup) return;
     const ok = window.confirm('Reset all edits (tasks, bets, campaign edits, daily edits, settings) back to seed defaults?');
     if (!ok) return;
     const fresh = resetAllCollections(startup.seed);
     setCollections(fresh);
     setCreatedTaskKeys({});
-    void syncReplaceAllToSupabase(fresh);
-    showToast('ok', 'Reset edits to seed defaults.');
+    await runRemoteSync(
+      () => syncReplaceAllToSupabase(fresh),
+      'Reset & synced edits to seed defaults.',
+      'Reset edits to seed defaults locally.',
+      'Retry reset sync'
+    );
   };
 
   const handleRequestTaskFromFinding = (finding: DiagnoseFinding, key: string) => {
@@ -239,7 +294,7 @@ export function App() {
     setPendingTaskConfirm({ draft });
   };
 
-  const handleConfirmCreateTask = (finalDraft: TaskDraft) => {
+  const handleConfirmCreateTask = async (finalDraft: TaskDraft) => {
     if (!collections) return;
     const id = nextTaskId(collections.tasks);
     const newTask: TaskItem = {
@@ -258,16 +313,20 @@ export function App() {
     const nextTasks = [...collections.tasks, newTask];
     saveCollection('tasks', nextTasks);
     setCollections({ ...collections, tasks: nextTasks });
-    void syncTaskUpsert(newTask);
     if (pendingTaskConfirm?.findingKey) {
       const fKey = pendingTaskConfirm.findingKey;
       setCreatedTaskKeys((prev) => ({ ...prev, [fKey]: id }));
     }
     setPendingTaskConfirm(null);
-    showToast('ok', `Created task ${id} (${finalDraft.owner}).`);
+    await runRemoteSync(
+      () => syncTaskUpsert(newTask),
+      `Task ${id} saved and synced (${finalDraft.owner}).`,
+      `Task ${id} saved locally (${finalDraft.owner}).`,
+      `Retry saving task ${id}`
+    );
   };
 
-  const handleMoveTask = (taskId: string, status: TaskItem['status']) => {
+  const handleMoveTask = async (taskId: string, status: TaskItem['status']) => {
     if (!collections) return;
     let updatedTask: TaskItem | null = null;
     const nextTasks = collections.tasks.map((t) => {
@@ -279,19 +338,31 @@ export function App() {
     });
     saveCollection('tasks', nextTasks);
     setCollections({ ...collections, tasks: nextTasks });
-    if (updatedTask) void syncTaskUpsert(updatedTask);
+    if (updatedTask) {
+      const targetTask = updatedTask;
+      await runRemoteSync(
+        () => syncTaskUpsert(targetTask),
+        `Updated & synced ${taskId}.`,
+        `Updated ${taskId} locally.`,
+        `Retry syncing ${taskId}`
+      );
+    }
   };
 
-  const handleDeleteTask = (taskId: string) => {
+  const handleDeleteTask = async (taskId: string) => {
     if (!collections) return;
     const nextTasks = collections.tasks.filter((t) => t._id !== taskId);
     saveCollection('tasks', nextTasks);
     setCollections({ ...collections, tasks: nextTasks });
-    void syncTaskDelete(taskId);
-    showToast('ok', `Deleted task ${taskId}.`);
+    await runRemoteSync(
+      () => syncTaskDelete(taskId),
+      `Deleted & synced task ${taskId}.`,
+      `Deleted task ${taskId} locally.`,
+      `Retry deleting ${taskId}`
+    );
   };
 
-  const handleSaveForecastAssumptions = (assumptions: ForecastAssumptions) => {
+  const handleSaveForecastAssumptions = async (assumptions: ForecastAssumptions) => {
     if (!collections) return;
     const rest = collections.settings.filter((s) => s._id !== 'forecast');
     const doc: SettingsDoc = {
@@ -307,11 +378,15 @@ export function App() {
     const next = [...rest, doc];
     saveCollection('settings', next);
     setCollections({ ...collections, settings: next });
-    void syncSettingUpsert(doc);
-    showToast('ok', 'Saved 2027 plan assumptions (settings/forecast).');
+    await runRemoteSync(
+      () => syncSettingUpsert(doc),
+      'Saved & synced 2027 plan assumptions.',
+      'Saved 2027 plan assumptions locally.',
+      'Retry syncing 2027 plan'
+    );
   };
 
-  const handleSaveBetReading = (
+  const handleSaveBetReading = async (
     betId: string,
     reading: number | null,
     readingDate: string | null
@@ -327,35 +402,45 @@ export function App() {
     });
     saveCollection('bets', nextBets);
     setCollections({ ...collections, bets: nextBets });
-    if (updatedBet) void syncBetUpdate(updatedBet);
-    showToast(
-      'ok',
-      reading != null
-        ? `Saved ${betId} reading (${reading}) on ${readingDate}.`
-        : `Cleared reading for ${betId}.`
-    );
+    if (updatedBet) {
+      const betToSync = updatedBet;
+      await runRemoteSync(
+        () => syncBetUpdate(betToSync),
+        reading != null ? `Saved & synced ${betId} reading (${reading}).` : `Cleared & synced ${betId} reading.`,
+        reading != null ? `Saved ${betId} reading locally (${reading}).` : `Cleared ${betId} reading locally.`,
+        `Retry syncing ${betId}`
+      );
+    }
   };
 
-  const handleSaveCampaignEdit = (edit: CampaignEdit) => {
+  const handleSaveCampaignEdit = async (edit: CampaignEdit) => {
     if (!collections) return;
     const rest = collections.campaign_edits.filter((e) => e.campaign_id !== edit.campaign_id);
     const next = [...rest, edit];
     saveCollection('campaign_edits', next);
     setCollections({ ...collections, campaign_edits: next });
-    void syncCampaignEditUpsert(edit);
-    showToast('ok', `Saved campaign edit for ${edit.campaign_id}.`);
+    await runRemoteSync(
+      () => syncCampaignEditUpsert(edit),
+      `Saved & synced campaign edit for ${edit.campaign_id}.`,
+      `Saved campaign edit for ${edit.campaign_id} locally.`,
+      `Retry syncing ${edit.campaign_id}`
+    );
   };
 
-  const handleRevertCampaignEdit = (campaignId: string) => {
+  const handleRevertCampaignEdit = async (campaignId: string) => {
     if (!collections) return;
     const next = collections.campaign_edits.filter((e) => e.campaign_id !== campaignId);
     saveCollection('campaign_edits', next);
     setCollections({ ...collections, campaign_edits: next });
-    void syncCampaignEditDelete(campaignId);
-    showToast('ok', `Reverted campaign ${campaignId} to dataset original.`);
+    await runRemoteSync(
+      () => syncCampaignEditDelete(campaignId),
+      `Reverted & synced campaign ${campaignId}.`,
+      `Reverted campaign ${campaignId} locally.`,
+      `Retry reverting ${campaignId}`
+    );
   };
 
-  const handleAddDailyEntry = (entry: Omit<DailyEdit, 'activity_id'>) => {
+  const handleAddDailyEntry = async (entry: Omit<DailyEdit, 'activity_id'>) => {
     if (!collections) return;
     const campaignId = entry.campaign_id ?? 'C02';
     const activityId = nextDailyActivityId(collections.daily_edits, campaignId);
@@ -367,53 +452,70 @@ export function App() {
     const next = [...collections.daily_edits, newEdit];
     saveCollection('daily_edits', next);
     setCollections({ ...collections, daily_edits: next });
-    void syncDailyEditUpsert(newEdit);
-    showToast(
-      'ok',
-      `Added ${activityId} (${campaignId}, ${formatINR(entry.marketing_spend_inr ?? 0)}) — analytics recomputed.`
+    await runRemoteSync(
+      () => syncDailyEditUpsert(newEdit),
+      `Added & synced ${activityId} (${campaignId}, ${formatINR(entry.marketing_spend_inr ?? 0)}).`,
+      `Added ${activityId} locally (${campaignId}, ${formatINR(entry.marketing_spend_inr ?? 0)}).`,
+      `Retry syncing ${activityId}`
     );
   };
 
-  const handleSaveDailyRow = (edit: DailyEdit) => {
+  const handleSaveDailyRow = async (edit: DailyEdit) => {
     if (!collections) return;
     const rest = collections.daily_edits.filter((d) => d.activity_id !== edit.activity_id);
     const next = [...rest, edit];
     saveCollection('daily_edits', next);
     setCollections({ ...collections, daily_edits: next });
-    void syncDailyEditUpsert(edit);
-    showToast('ok', `Saved daily edit ${edit.activity_id}.`);
+    await runRemoteSync(
+      () => syncDailyEditUpsert(edit),
+      `Saved & synced daily edit ${edit.activity_id}.`,
+      `Saved daily edit ${edit.activity_id} locally.`,
+      `Retry syncing ${edit.activity_id}`
+    );
   };
 
-  const handleRevertDailyRow = (activityId: string) => {
+  const handleRevertDailyRow = async (activityId: string) => {
     if (!collections) return;
     const next = collections.daily_edits.filter((d) => d.activity_id !== activityId);
     saveCollection('daily_edits', next);
     setCollections({ ...collections, daily_edits: next });
-    void syncDailyEditDelete(activityId);
-    showToast('ok', `Reverted daily row ${activityId}.`);
+    await runRemoteSync(
+      () => syncDailyEditDelete(activityId),
+      `Reverted & synced daily row ${activityId}.`,
+      `Reverted daily row ${activityId} locally.`,
+      `Retry reverting ${activityId}`
+    );
   };
 
-  const handleSaveTargetOverride = (override: SettingsDoc) => {
+  const handleSaveTargetOverride = async (override: SettingsDoc) => {
     if (!collections) return;
     const rest = collections.settings.filter((s) => s._id !== 'target_override');
     const doc: SettingsDoc = { ...override, _id: 'target_override' };
     const next = [...rest, doc];
     saveCollection('settings', next);
     setCollections({ ...collections, settings: next });
-    void syncSettingUpsert(doc);
-    showToast('ok', 'Saved target overrides (settings/target_override).');
+    await runRemoteSync(
+      () => syncSettingUpsert(doc),
+      'Saved & synced target overrides.',
+      'Saved target overrides locally.',
+      'Retry syncing targets'
+    );
   };
 
-  const handleClearTargetOverride = () => {
+  const handleClearTargetOverride = async () => {
     if (!collections) return;
     const next = collections.settings.filter((s) => s._id !== 'target_override');
     saveCollection('settings', next);
     setCollections({ ...collections, settings: next });
-    void syncSettingDelete('target_override');
-    showToast('ok', 'Cleared target override; using dataset targets.');
+    await runRemoteSync(
+      () => syncSettingDelete('target_override'),
+      'Cleared & synced target override.',
+      'Cleared target override locally.',
+      'Retry clearing targets'
+    );
   };
 
-  const handleSaveAssumedShowRate = (rate: number) => {
+  const handleSaveAssumedShowRate = async (rate: number) => {
     if (!collections) return;
     const existing = collections.settings.find((s) => s._id === 'general') ?? { _id: 'general' };
     const rest = collections.settings.filter((s) => s._id !== 'general');
@@ -421,8 +523,12 @@ export function App() {
     const next = [...rest, doc];
     saveCollection('settings', next);
     setCollections({ ...collections, settings: next });
-    void syncSettingUpsert(doc);
-    showToast('ok', `Updated assumed show rate to ${(rate * 100).toFixed(1)}%.`);
+    await runRemoteSync(
+      () => syncSettingUpsert(doc),
+      `Updated & synced assumed show rate (${(rate * 100).toFixed(1)}%).`,
+      `Updated assumed show rate locally (${(rate * 100).toFixed(1)}%).`,
+      'Retry syncing show rate'
+    );
   };
 
   const handleConfirmProposalFromAnalyst = (proposal: TaskProposal): string | null => {
@@ -444,8 +550,12 @@ export function App() {
     const nextTasks = [...collections.tasks, newTask];
     saveCollection('tasks', nextTasks);
     setCollections({ ...collections, tasks: nextTasks });
-    void syncTaskUpsert(newTask);
-    showToast('ok', `Created task ${id} from Metrics Q&A.`);
+    void runRemoteSync(
+      () => syncTaskUpsert(newTask),
+      `Task ${id} saved and synced from Metrics Q&A.`,
+      `Task ${id} saved locally from Metrics Q&A.`,
+      `Retry saving task ${id}`
+    );
     return id;
   };
 
@@ -498,13 +608,44 @@ export function App() {
         <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 pt-3">
           <div
             role="status"
-            className={`px-3.5 py-2 rounded-lg text-xs font-medium border shadow-2xs ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-medium border shadow-2xs flex flex-wrap items-center justify-between gap-2 ${
               toast.kind === 'ok'
                 ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
                 : 'bg-red-50 text-red-800 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800'
             }`}
           >
-            {toast.text}
+            <span>{toast.text}</span>
+            {toast.kind === 'err' && pendingRetry && (
+              <button
+                type="button"
+                onClick={() => void pendingRetry.run()}
+                className="px-2.5 py-1 rounded bg-red-700 hover:bg-red-800 text-white font-semibold cursor-pointer"
+              >
+                {pendingRetry.label}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {syncStatus === 'sync_error' && !toast && (
+        <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 pt-3">
+          <div
+            role="alert"
+            className="px-3.5 py-2 rounded-lg text-xs font-medium border bg-amber-50 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-800 flex flex-wrap items-center justify-between gap-2"
+          >
+            <span>
+              <strong>Saved locally only:</strong> remote sync failed ({syncError ?? 'server unavailable'}). Changes are preserved in this browser.
+            </span>
+            {pendingRetry && (
+              <button
+                type="button"
+                onClick={() => void pendingRetry.run()}
+                className="px-2.5 py-1 rounded bg-amber-800 hover:bg-amber-900 text-white font-semibold cursor-pointer"
+              >
+                {pendingRetry.label}
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -548,6 +689,10 @@ export function App() {
                   spendSeries={spendSeries}
                   createdTaskKeys={createdTaskKeys}
                   onRequestCreateTask={handleRequestTaskFromFinding}
+                  onOpenCampaign={(campaignName) => {
+                    setFocusedCampaignName(campaignName);
+                    setActiveTab('campaigns');
+                  }}
                 />
               )}
 
@@ -559,6 +704,8 @@ export function App() {
                   funnel={overview.funnel}
                   campaignMetrics={campaignMetrics}
                   campaignEdits={collections.campaign_edits}
+                  focusedCampaignName={focusedCampaignName}
+                  onClearFocusedCampaign={() => setFocusedCampaignName(null)}
                   onSaveCampaignEdit={handleSaveCampaignEdit}
                   onRevertCampaignEdit={handleRevertCampaignEdit}
                   onAddDailyEntry={handleAddDailyEntry}
@@ -622,7 +769,9 @@ export function App() {
       <FooterBar
         dataCheck={startup?.dataCheck ?? null}
         storageAvailable={storageAvailable}
-        storageMode={storageMode}
+        syncStatus={syncStatus}
+        syncError={syncError}
+        onRetrySync={pendingRetry ? () => void pendingRetry.run() : undefined}
       />
 
       <CreateTaskConfirmModal

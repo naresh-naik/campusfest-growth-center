@@ -1,18 +1,22 @@
 import React from 'react';
-import { AlertCircle, CheckCircle2, Database } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Database, RefreshCw } from 'lucide-react';
 import type { DataCheckResult } from '../utils/dataLoader';
-import type { StorageMode } from '../utils/storage';
+import type { SyncStatus } from '../utils/storage';
 
 interface FooterBarProps {
   dataCheck: DataCheckResult | null;
   storageAvailable: boolean;
-  storageMode: StorageMode;
+  syncStatus: SyncStatus;
+  syncError?: string | null;
+  onRetrySync?: () => void;
 }
 
 export const FooterBar: React.FC<FooterBarProps> = ({
   dataCheck,
   storageAvailable,
-  storageMode,
+  syncStatus,
+  syncError,
+  onRetrySync,
 }) => {
   return (
     <footer className="border-t border-stone-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 mt-8">
@@ -33,20 +37,36 @@ export const FooterBar: React.FC<FooterBarProps> = ({
           )}
         </div>
 
-        <div className="text-slate-500 dark:text-slate-400 flex items-center gap-2">
+        <div className="text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-2">
           <Database className="w-3.5 h-3.5 text-[#3C78D8] dark:text-blue-400" />
           <span>
             Storage:{' '}
-            {storageMode === 'supabase' ? (
+            {syncStatus === 'synced' ? (
               <strong className="text-emerald-700 dark:text-emerald-400">
-                Supabase Postgres (synced · 5 tables)
+                Synced (Supabase Postgres · 5 tables)
               </strong>
-            ) : storageAvailable ? (
-              'Browser localStorage (5 collections)'
+            ) : syncStatus === 'sync_error' ? (
+              <strong className="text-amber-800 dark:text-amber-300">
+                Saved locally — remote sync failed{syncError ? ` (${syncError})` : ''}
+              </strong>
+            ) : syncStatus === 'saved_locally' && storageAvailable ? (
+              <strong className="text-slate-800 dark:text-slate-200">
+                Saved locally (browser localStorage)
+              </strong>
             ) : (
               'In-memory fallback'
             )}
           </span>
+          {syncStatus === 'sync_error' && onRetrySync && (
+            <button
+              type="button"
+              onClick={onRetrySync}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 dark:bg-amber-950/70 dark:text-amber-200 border border-amber-300 dark:border-amber-800 font-semibold cursor-pointer"
+            >
+              <RefreshCw className="w-3 h-3" />
+              Retry sync
+            </button>
+          )}
         </div>
       </div>
     </footer>

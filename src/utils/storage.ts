@@ -19,6 +19,27 @@ const STORAGE_KEYS = {
 
 export type CollectionName = keyof typeof STORAGE_KEYS;
 export type StorageMode = 'supabase' | 'localStorage' | 'memory';
+export type SyncStatus = 'synced' | 'saved_locally' | 'sync_error' | 'memory';
+
+export interface SyncResult {
+  ok: boolean;
+  error?: string;
+}
+
+const PENDING_SYNC_KEY = 'cfgc_pending_sync';
+
+export function hasPendingLocalSync(): boolean {
+  return safeGetRaw(PENDING_SYNC_KEY) === '1';
+}
+
+export function setPendingLocalSync(pending: boolean): void {
+  try {
+    if (pending) window.localStorage.setItem(PENDING_SYNC_KEY, '1');
+    else window.localStorage.removeItem(PENDING_SYNC_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export interface SeedPayload {
   note?: string;
@@ -398,6 +419,14 @@ export async function hydrateCollectionsFromSupabase(
       settings = [...settings, structuredClone(DEFAULT_SETTINGS[0])];
     }
 
+    // If there are unsynced local changes from a prior failed write, preserve local collections
+    if (hasPendingLocalSync()) {
+      return {
+        collections: loadPersistedCollections(seed).collections,
+        synced: false,
+      };
+    }
+
     const hydrated: PersistedCollections = {
       tasks,
       bets,
@@ -415,88 +444,126 @@ export async function hydrateCollectionsFromSupabase(
   }
 }
 
-export async function syncTaskUpsert(task: TaskItem): Promise<boolean> {
-  if (!supabase) return false;
-  const { error } = await supabase
-    .from('gc_tasks')
-    .upsert(toTaskDbRow(task), { onConflict: '_id' });
-  return !error;
-}
-
-export async function syncTaskDelete(taskId: string): Promise<boolean> {
-  if (!supabase) return false;
-  const { error } = await supabase.from('gc_tasks').delete().eq('_id', taskId);
-  return !error;
-}
-
-export async function syncBetUpdate(bet: BetItem): Promise<boolean> {
-  if (!supabase) return false;
-  const { error } = await supabase
-    .from('gc_bets')
-    .upsert(toBetDbRow(bet), { onConflict: '_id' });
-  return !error;
-}
-
-export async function syncCampaignEditUpsert(edit: CampaignEdit): Promise<boolean> {
-  if (!supabase) return false;
-  const { error } = await supabase
-    .from('gc_campaign_edits')
-    .upsert(toCampaignEditDbRow(edit), { onConflict: 'campaign_id' });
-  return !error;
-}
-
-export async function syncCampaignEditDelete(campaignId: string): Promise<boolean> {
-  if (!supabase) return false;
-  const { error } = await supabase
-    .from('gc_campaign_edits')
-    .delete()
-    .eq('campaign_id', campaignId);
-  return !error;
-}
-
-export async function syncDailyEditUpsert(edit: DailyEdit): Promise<boolean> {
-  if (!supabase) return false;
-  const { error } = await supabase
-    .from('gc_daily_edits')
-    .upsert(toDailyEditDbRow(edit), { onConflict: 'activity_id' });
-  return !error;
-}
-
-export async function syncDailyEditDelete(activityId: string): Promise<boolean> {
-  if (!supabase) return false;
-  const { error } = await supabase
-    .from('gc_daily_edits')
-    .delete()
-    .eq('activity_id', activityId);
-  return !error;
-}
-
-export async function syncSettingUpsert(doc: SettingsDoc): Promise<boolean> {
-  if (!supabase) return false;
-  const { error } = await supabase
-    .from('gc_settings')
-    .upsert(toSettingDbRow(doc), { onConflict: '_id' });
-  return !error;
-}
-
-export async function syncSettingDelete(id: string): Promise<boolean> {
-  if (!supabase) return false;
-  const { error } = await supabase.from('gc_settings').delete().eq('_id', id);
-  return !error;
-}
-
-export async function syncReplaceAllToSupabase(collections: PersistedCollections): Promise<boolean> {
-  if (!supabase) return false;
+export async function syncTaskUpsert(task: TaskItem): Promise<SyncResult> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
   try {
-    await Promise.all([
+    const { error } = await supabase
+      .from('gc_tasks')
+      .upsert(toTaskDbRow(task), { onConflict: '_id' });
+    return error ? { ok: false, error: error.message } : { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
+export async function syncTaskDelete(taskId: string): Promise<SyncResult> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+  try {
+    const { error } = await supabase.from('gc_tasks').delete().eq('_id', taskId);
+    return error ? { ok: false, error: error.message } : { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
+export async function syncBetUpdate(bet: BetItem): Promise<SyncResult> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+  try {
+    const { error } = await supabase
+      .from('gc_bets')
+      .upsert(toBetDbRow(bet), { onConflict: '_id' });
+    return error ? { ok: false, error: error.message } : { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
+export async function syncCampaignEditUpsert(edit: CampaignEdit): Promise<SyncResult> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+  try {
+    const { error } = await supabase
+      .from('gc_campaign_edits')
+      .upsert(toCampaignEditDbRow(edit), { onConflict: 'campaign_id' });
+    return error ? { ok: false, error: error.message } : { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
+export async function syncCampaignEditDelete(campaignId: string): Promise<SyncResult> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+  try {
+    const { error } = await supabase
+      .from('gc_campaign_edits')
+      .delete()
+      .eq('campaign_id', campaignId);
+    return error ? { ok: false, error: error.message } : { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
+export async function syncDailyEditUpsert(edit: DailyEdit): Promise<SyncResult> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+  try {
+    const { error } = await supabase
+      .from('gc_daily_edits')
+      .upsert(toDailyEditDbRow(edit), { onConflict: 'activity_id' });
+    return error ? { ok: false, error: error.message } : { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
+export async function syncDailyEditDelete(activityId: string): Promise<SyncResult> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+  try {
+    const { error } = await supabase
+      .from('gc_daily_edits')
+      .delete()
+      .eq('activity_id', activityId);
+    return error ? { ok: false, error: error.message } : { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
+export async function syncSettingUpsert(doc: SettingsDoc): Promise<SyncResult> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+  try {
+    const { error } = await supabase
+      .from('gc_settings')
+      .upsert(toSettingDbRow(doc), { onConflict: '_id' });
+    return error ? { ok: false, error: error.message } : { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
+export async function syncSettingDelete(id: string): Promise<SyncResult> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+  try {
+    const { error } = await supabase.from('gc_settings').delete().eq('_id', id);
+    return error ? { ok: false, error: error.message } : { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+  }
+}
+
+export async function syncReplaceAllToSupabase(collections: PersistedCollections): Promise<SyncResult> {
+  if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+  try {
+    const delResults = await Promise.all([
       supabase.from('gc_tasks').delete().neq('_id', ''),
       supabase.from('gc_bets').delete().neq('_id', ''),
       supabase.from('gc_campaign_edits').delete().neq('campaign_id', ''),
       supabase.from('gc_daily_edits').delete().neq('activity_id', ''),
       supabase.from('gc_settings').delete().neq('_id', ''),
     ]);
+    const delErr = delResults.find((r) => r.error)?.error;
+    if (delErr) return { ok: false, error: delErr.message };
 
-    const ops: Array<PromiseLike<unknown>> = [];
+    const ops: Array<PromiseLike<{ error: { message: string } | null }>> = [];
     if (collections.tasks.length > 0) {
       ops.push(
         supabase.from('gc_tasks').upsert(collections.tasks.map(toTaskDbRow), { onConflict: '_id' })
@@ -528,9 +595,10 @@ export async function syncReplaceAllToSupabase(collections: PersistedCollections
           .upsert(collections.settings.map(toSettingDbRow), { onConflict: '_id' })
       );
     }
-    await Promise.all(ops);
-    return true;
-  } catch {
-    return false;
+    const upsertResults = await Promise.all(ops);
+    const upErr = upsertResults.find((r) => r.error)?.error;
+    return upErr ? { ok: false, error: upErr.message } : { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
   }
 }

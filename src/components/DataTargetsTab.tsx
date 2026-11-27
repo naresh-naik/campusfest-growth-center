@@ -87,6 +87,11 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
     setShowRatePct(String(Math.round(assumedShowRate * 1000) / 10));
   }, [assumedShowRate]);
 
+  // Inline feedback near edited settings & rows
+  const [targetsFeedback, setTargetsFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [showRateFeedback, setShowRateFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [rowFeedback, setRowFeedback] = useState<Record<string, { ok: boolean; text: string }>>({});
+
   // Daily table filter & drafts
   const [campaignFilter, setCampaignFilter] = useState<string>('ALL');
   const [editedOnly, setEditedOnly] = useState(false);
@@ -150,15 +155,23 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
     const clk = Number(d.clicks);
     const starts = Number(d.registration_starts);
 
+    if (!Number.isFinite(spend) || !Number.isFinite(imp) || !Number.isFinite(clk) || !Number.isFinite(starts)) {
+      setRowFeedback((prev) => ({
+        ...prev,
+        [row.activity_id]: { ok: false, text: 'Enter valid numbers (negative spend credits allowed).' },
+      }));
+      return;
+    }
+
     onSaveDailyRow({
       _id: row.activity_id,
       activity_id: row.activity_id,
       campaign_id: row.campaign_id,
       activity_date: d.activity_date || row.activity_date,
-      marketing_spend_inr: Number.isFinite(spend) ? spend : row.marketing_spend_inr,
-      impressions: Number.isFinite(imp) ? imp : row.impressions,
-      clicks: Number.isFinite(clk) ? clk : row.clicks,
-      registration_starts: Number.isFinite(starts) ? starts : row.registration_starts,
+      marketing_spend_inr: spend,
+      impressions: Math.max(0, imp),
+      clicks: Math.max(0, clk),
+      registration_starts: Math.max(0, starts),
       reported_reach: row.reported_reach,
       landing_page_sessions: row.landing_page_sessions,
       platform: row.platform,
@@ -169,6 +182,10 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
       delete next[row.activity_id];
       return next;
     });
+    setRowFeedback((prev) => ({
+      ...prev,
+      [row.activity_id]: { ok: true, text: 'Saved' },
+    }));
   };
 
   const handleRevertRow = (activityId: string) => {
@@ -178,34 +195,77 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
       delete next[activityId];
       return next;
     });
+    setRowFeedback((prev) => ({
+      ...prev,
+      [activityId]: { ok: true, text: 'Reverted' },
+    }));
   };
 
   const handleSubmitTargets = (e: React.FormEvent) => {
     e.preventDefault();
+    const vg = Number(visitorsGoal);
+    const rg = Number(regGoal);
+    const ig = Number(identGoal);
+    const bg = Number(budgetGoal);
+    if (![vg, rg, ig, bg].every((n) => Number.isFinite(n) && n >= 0)) {
+      setTargetsFeedback({ ok: false, text: 'All target goals must be valid non-negative numbers.' });
+      return;
+    }
     onSaveTargetOverride({
       _id: 'target_override',
-      unique_external_visitors_goal: Math.max(0, Number(visitorsGoal) || 0),
-      registration_goal: Math.max(0, Number(regGoal) || 0),
-      identified_external_people_goal: Math.max(0, Number(identGoal) || 0),
-      marketing_budget_inr: Math.max(0, Number(budgetGoal) || 0),
+      unique_external_visitors_goal: vg,
+      registration_goal: rg,
+      identified_external_people_goal: ig,
+      marketing_budget_inr: bg,
       target_version: 'Edited in Growth Center',
     });
+    setTargetsFeedback({ ok: true, text: 'Saved target override.' });
   };
 
   const handleSubmitShowRate = (e: React.FormEvent) => {
     e.preventDefault();
     const pct = Number(showRatePct);
-    if (!Number.isFinite(pct)) return;
+    if (!Number.isFinite(pct) || pct < 1 || pct > 100) {
+      setShowRateFeedback({ ok: false, text: 'Enter a show rate between 1% and 100%.' });
+      return;
+    }
     const clamped = Math.min(100, Math.max(1, pct));
     onSaveAssumedShowRate(Math.round(clamped * 10) / 1000);
+    setShowRateFeedback({ ok: true, text: `Saved (${clamped.toFixed(1)}%).` });
   };
 
   return (
     <div className="space-y-5 animate-fade-up">
+      {/* Clear Entry Points for Targets, Ledger, and Definitions */}
+      <nav
+        aria-label="Data and Targets sections"
+        className="flex flex-wrap items-center gap-2 rounded-xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs"
+      >
+        <span className="font-semibold text-slate-500 dark:text-slate-400 mr-1">Jump to:</span>
+        <a
+          href="#dt-targets"
+          className="px-2.5 py-1 rounded-lg font-semibold bg-stone-100 hover:bg-stone-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200"
+        >
+          Targets &amp; Overrides
+        </a>
+        <a
+          href="#dt-ledger"
+          className="px-2.5 py-1 rounded-lg font-semibold bg-stone-100 hover:bg-stone-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200"
+        >
+          Daily Marketing Ledger ({formatNumber(filteredDaily.length)})
+        </a>
+        <a
+          href="#dt-definitions"
+          className="px-2.5 py-1 rounded-lg font-semibold bg-stone-100 hover:bg-stone-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200"
+        >
+          Definitions &amp; Dictionary
+        </a>
+      </nav>
+
       {/* Targets & Assumed Show Rate */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+      <div id="dt-targets" className="grid grid-cols-1 xl:grid-cols-3 gap-5 scroll-mt-20">
         {/* Targets Form (settings/target_override) */}
-        <section className="xl:col-span-2 bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3.5">
+        <section className="xl:col-span-2 bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Target className="w-4 h-4 text-[#3C78D8] dark:text-blue-400" />
@@ -213,8 +273,8 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
                 <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   Targets Override (<code className="text-[11px]">settings/target_override</code>)
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Active source: <strong>{currentTarget.target_version}</strong> ({currentTarget.source})
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Active source: <strong>{currentTarget.target_version}</strong> ({currentTarget.source}) · Overrides apply across Overview, Campaigns, and Pre-event projections until cleared.
                 </p>
               </div>
             </div>
@@ -227,10 +287,11 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
 
           <form onSubmit={handleSubmitTargets} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="dt-visitors-goal" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Verified-attendee goal
               </label>
               <input
+                id="dt-visitors-goal"
                 type="number"
                 min="0"
                 value={visitorsGoal}
@@ -241,10 +302,11 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="dt-reg-goal" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Registration goal
               </label>
               <input
+                id="dt-reg-goal"
                 type="number"
                 min="0"
                 value={regGoal}
@@ -255,10 +317,11 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="dt-ident-goal" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Identified goal
               </label>
               <input
+                id="dt-ident-goal"
                 type="number"
                 min="0"
                 value={identGoal}
@@ -269,10 +332,11 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="dt-budget-goal" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Marketing budget (₹)
               </label>
               <input
+                id="dt-budget-goal"
                 type="number"
                 min="0"
                 value={budgetGoal}
@@ -293,12 +357,27 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
               {targetOverrideDoc && (
                 <button
                   type="button"
-                  onClick={onClearTargetOverride}
+                  onClick={() => {
+                    onClearTargetOverride();
+                    setTargetsFeedback({ ok: true, text: 'Cleared override; using dataset targets.' });
+                  }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Use dataset targets
                 </button>
+              )}
+              {targetsFeedback && (
+                <span
+                  role="status"
+                  className={`text-xs font-medium ${
+                    targetsFeedback.ok
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-red-700 dark:text-red-400'
+                  }`}
+                >
+                  {targetsFeedback.text}
+                </span>
               )}
             </div>
           </form>
@@ -343,19 +422,33 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
               </p>
             </div>
 
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#3C78D8] hover:bg-blue-700 text-white cursor-pointer"
-            >
-              <Save className="w-3.5 h-3.5" />
-              Save show rate
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#3C78D8] hover:bg-blue-700 text-white cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                Save show rate
+              </button>
+              {showRateFeedback && (
+                <span
+                  role="status"
+                  className={`text-xs font-medium ${
+                    showRateFeedback.ok
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-red-700 dark:text-red-400'
+                  }`}
+                >
+                  {showRateFeedback.text}
+                </span>
+              )}
+            </div>
           </form>
         </section>
       </div>
 
       {/* Editable Daily Marketing Table */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
+      <section id="dt-ledger" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden scroll-mt-20">
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -449,6 +542,7 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
                           min={minDate}
                           max={maxDate}
                           value={d.activity_date}
+                          aria-label={`Activity date for ${row.activity_id}`}
                           onChange={(e) => updateDraft(row, 'activity_date', e.target.value)}
                           className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs tabular-nums"
                         />
@@ -458,8 +552,9 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
                           type="number"
                           step="1"
                           value={d.marketing_spend_inr}
+                          aria-label={`Spend in INR for ${row.activity_id}`}
                           onChange={(e) => updateDraft(row, 'marketing_spend_inr', e.target.value)}
-                          title={formatINR(Number(d.marketing_spend_inr || 0))}
+                          title={`${formatINR(Number(d.marketing_spend_inr || 0))} (negative credits allowed)`}
                           className="w-24 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-right tabular-nums"
                         />
                       </td>
@@ -468,6 +563,7 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
                           type="number"
                           min="0"
                           value={d.impressions}
+                          aria-label={`Impressions for ${row.activity_id}`}
                           onChange={(e) => updateDraft(row, 'impressions', e.target.value)}
                           className="w-20 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-right tabular-nums"
                         />
@@ -477,6 +573,7 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
                           type="number"
                           min="0"
                           value={d.clicks}
+                          aria-label={`Clicks for ${row.activity_id}`}
                           onChange={(e) => updateDraft(row, 'clicks', e.target.value)}
                           className="w-16 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-right tabular-nums"
                         />
@@ -486,12 +583,25 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
                           type="number"
                           min="0"
                           value={d.registration_starts}
+                          aria-label={`Form starts for ${row.activity_id}`}
                           onChange={(e) => updateDraft(row, 'registration_starts', e.target.value)}
                           className="w-16 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-right tabular-nums"
                         />
                       </td>
                       <td className="px-3 py-2 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
+                          {rowFeedback[row.activity_id] && (
+                            <span
+                              role="status"
+                              className={`text-[11px] font-semibold ${
+                                rowFeedback[row.activity_id].ok
+                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  : 'text-red-700 dark:text-red-400'
+                              }`}
+                            >
+                              {rowFeedback[row.activity_id].text}
+                            </span>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleSaveRow(row)}
@@ -554,7 +664,7 @@ export const DataTargetsTab: React.FC<DataTargetsTabProps> = ({
       </section>
 
       {/* Data Dictionary (GC.dictionary()) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div id="dt-definitions" className="grid grid-cols-1 lg:grid-cols-2 gap-5 scroll-mt-20">
         <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 shadow-xs space-y-3">
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-[#3C78D8] dark:text-blue-400" />

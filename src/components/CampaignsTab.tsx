@@ -25,6 +25,8 @@ interface CampaignsTabProps {
   funnel: FunnelResult;
   campaignMetrics: CampaignMetricsResult;
   campaignEdits: CampaignEdit[];
+  focusedCampaignName?: string | null;
+  onClearFocusedCampaign?: () => void;
   onSaveCampaignEdit: (edit: CampaignEdit) => void;
   onRevertCampaignEdit: (campaignId: string) => void;
   onAddDailyEntry: (entry: Omit<DailyEdit, 'activity_id'>) => void;
@@ -66,6 +68,8 @@ export const CampaignsTab: React.FC<CampaignsTabProps> = ({
   funnel,
   campaignMetrics,
   campaignEdits,
+  focusedCampaignName,
+  onClearFocusedCampaign,
   onSaveCampaignEdit,
   onRevertCampaignEdit,
   onAddDailyEntry,
@@ -142,6 +146,19 @@ export const CampaignsTab: React.FC<CampaignsTabProps> = ({
     setEditBudget(row.budget_inr != null ? String(row.budget_inr) : '');
     setEditNotes(row.notes || '');
   };
+
+  React.useEffect(() => {
+    if (!focusedCampaignName) return;
+    const match = campaignMetrics.campaigns.find(
+      (c) =>
+        c.campaign.toLowerCase() === focusedCampaignName.toLowerCase() ||
+        c.campaign_id === focusedCampaignName
+    );
+    if (match) {
+      openEditor(match);
+    }
+    onClearFocusedCampaign?.();
+  }, [focusedCampaignName, campaignMetrics.campaigns, onClearFocusedCampaign]);
 
   const handleSaveEditor = (e: React.FormEvent) => {
     e.preventDefault();
@@ -223,7 +240,75 @@ export const CampaignsTab: React.FC<CampaignsTabProps> = ({
           )}
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Compact Cards (name + ₹/attendee + verified visitors + show rate together) */}
+        <div className="md:hidden divide-y divide-stone-200 dark:divide-slate-800">
+          {sortedRows.map((row) => {
+            const cpvRed = isCpvAlert(row);
+            const srRed = isShowRateAlert(row);
+            const isEdited = editedIds.has(row.campaign_id);
+            return (
+              <div key={row.campaign_id} className="p-4 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 font-semibold text-sm text-slate-900 dark:text-slate-100">
+                      <span>{row.campaign}</span>
+                      <span className="text-[10px] font-mono text-slate-500">({row.campaign_id})</span>
+                      {isEdited && (
+                        <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase rounded bg-blue-100 text-[#3C78D8] dark:bg-blue-900/60 dark:text-blue-300">
+                          edited
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                      {row.owner} · {row.channel} · {row.status}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openEditor(row)}
+                    aria-label={`Edit ${row.campaign}`}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 shrink-0 cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5 text-[#3C78D8]" />
+                    <span>Edit</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-xs bg-stone-50 dark:bg-slate-800/50 rounded-lg p-2.5 border border-stone-200/80 dark:border-slate-800">
+                  <div>
+                    <span className="block text-[10px] text-slate-500 dark:text-slate-400">Visitors</span>
+                    <strong className="tabular-nums text-slate-900 dark:text-slate-100">
+                      {formatNumber(row.verified_visitors)}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] text-slate-500 dark:text-slate-400">₹/attendee</span>
+                    <strong
+                      className={`tabular-nums ${
+                        cpvRed ? 'text-red-700 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'
+                      }`}
+                    >
+                      {formatINR(row.cost_per_visitor_inr, 1)}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] text-slate-500 dark:text-slate-400">Show rate</span>
+                    <strong
+                      className={`tabular-nums ${
+                        srRed ? 'text-red-700 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'
+                      }`}
+                    >
+                      {formatPct(row.show_rate_confirmed, 1)}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Complete Desktop Metrics Table */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
@@ -238,6 +323,7 @@ export const CampaignsTab: React.FC<CampaignsTabProps> = ({
                 <SortHeader label="Identified" sortKey="identified_people" activeKey={sortKey} dir={sortDir} onSort={handleSort} />
                 <SortHeader label="Reg ÷ identified" sortKey="reg_per_identified" activeKey={sortKey} dir={sortDir} onSort={handleSort} />
                 <SortHeader label="Opt-out" sortKey="opt_out_rate" activeKey={sortKey} dir={sortDir} onSort={handleSort} />
+                <th className="px-3 py-2.5 text-right font-semibold whitespace-nowrap">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -249,8 +335,7 @@ export const CampaignsTab: React.FC<CampaignsTabProps> = ({
                 return (
                   <tr
                     key={row.campaign_id}
-                    onClick={() => openEditor(row)}
-                    className={`cursor-pointer transition-colors ${
+                    className={`transition-colors ${
                       selected
                         ? 'bg-blue-50/80 dark:bg-blue-950/40'
                         : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
@@ -325,6 +410,17 @@ export const CampaignsTab: React.FC<CampaignsTabProps> = ({
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
                       {row.opt_out_rate != null ? `${formatPct(row.opt_out_rate, 1)} (${row.opted_out_people})` : '—'}
+                    </td>
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => openEditor(row)}
+                        aria-label={`Edit ${row.campaign}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold border border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer"
+                      >
+                        <Edit3 className="w-3 h-3 text-[#3C78D8]" />
+                        <span>Edit</span>
+                      </button>
                     </td>
                   </tr>
                 );

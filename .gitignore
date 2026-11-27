@@ -6,3 +6,8 @@ dist
 !.env.example
 *.log
 *.tsbuildinfo
+.DS_Store
+*.pdf
+RISA_LABS_Growth_APM_Submission.html
+PROMPTS.md
+growth-center-spec.md

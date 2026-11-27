@@ -49,21 +49,21 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   };
 
   return (
-    <header className="relative w-full bg-[#FFE70B] text-slate-900 border-b border-slate-900/15 overflow-hidden">
-      <div className="absolute inset-0 header-dot-grid pointer-events-none" aria-hidden="true" />
-      <div className="relative max-w-[1440px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <header className="relative w-full bg-[#143D29] text-stone-100 border-b-[3px] border-[#FFE70B] overflow-hidden">
+      <div className="relative max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
         {/* Title & Editorial Subtitle */}
         <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="flex flex-wrap items-baseline gap-2.5">
-              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#3C78D8] leading-none">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-block w-2.5 h-2.5 rounded-xs bg-[#FFE70B]" aria-hidden="true" />
+              <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#FFE70B] leading-none">
                 CampusFest Growth Center
               </h1>
-              <span className="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-900/8 text-slate-900 border border-slate-900/10">
+              <span className="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/10 text-stone-100 border border-white/15">
                 {snapshotPhaseLabel(asOf)}
               </span>
             </div>
-            <p className="text-xs font-medium text-slate-800/80 mt-1">
+            <p className="text-xs font-medium text-stone-300 mt-1">
               Bengaluru Festival Operations · 12–13 Apr 2025 (IST) &amp; 2027 Plan
             </p>
           </div>
@@ -72,7 +72,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             type="button"
             onClick={onToggleDarkMode}
             aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="lg:hidden inline-flex items-center justify-center p-2 rounded-lg bg-slate-900/10 hover:bg-slate-900/15 text-slate-900 transition-colors cursor-pointer"
+            className="lg:hidden inline-flex items-center justify-center p-2 rounded-lg bg-white/10 hover:bg-white/20 text-stone-100 transition-colors cursor-pointer"
           >
             {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
@@ -80,9 +80,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         {/* Date Picker + Quick Dates + Data Actions */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          <div className="flex items-center gap-1.5 bg-white border border-slate-900/15 rounded-lg px-2.5 py-1.5 shadow-2xs">
-            <Calendar className="w-3.5 h-3.5 text-[#3C78D8] shrink-0" />
-            <label htmlFor="as-of-date" className="text-xs font-medium text-slate-600 whitespace-nowrap">
+          <div className="flex items-center gap-1.5 bg-white text-slate-900 border border-white/20 rounded-lg px-2.5 py-1.5">
+            <Calendar className="w-3.5 h-3.5 text-[#143D29] shrink-0" />
+            <label htmlFor="as-of-date" className="text-xs font-medium text-slate-700 whitespace-nowrap">
               Data as of
             </label>
             <input
@@ -98,7 +98,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             />
           </div>
 
-          <div className="flex items-center gap-1 bg-slate-900/8 p-1 rounded-lg border border-slate-900/10">
+          <div className="flex items-center gap-1 bg-black/25 p-1 rounded-lg border border-white/15">
             {QUICK_DATES.map((qd) => {
               const active = asOf === qd.date;
               return (
@@ -109,14 +109,14 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                   title={`${qd.label} (${qd.sub})`}
                   className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#3C78D8] text-white shadow-2xs'
-                      : 'text-slate-900 hover:bg-white/70'
+                      ? 'bg-[#FFE70B] text-slate-950'
+                      : 'text-stone-100 hover:bg-white/15'
                   }`}
                 >
                   <span>{qd.label}</span>
                   <span
                     className={`hidden sm:inline ml-1 text-[10px] font-normal ${
-                      active ? 'text-blue-100' : 'text-slate-700'
+                      active ? 'text-slate-800' : 'text-stone-300'
                     }`}
                   >
                     ({qd.sub})
@@ -130,9 +130,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             <button
               type="button"
               onClick={onExport}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/95 hover:bg-white text-slate-900 border border-slate-900/15 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-stone-100 border border-white/15 transition-colors cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5 text-[#3C78D8]" />
+              <Download className="w-3.5 h-3.5 text-[#FFE70B]" />
               <span>Export data (JSON)</span>
             </button>
 
@@ -146,9 +146,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/95 hover:bg-white text-slate-900 border border-slate-900/15 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-stone-100 border border-white/15 transition-colors cursor-pointer"
             >
-              <Upload className="w-3.5 h-3.5 text-[#3C78D8]" />
+              <Upload className="w-3.5 h-3.5 text-[#FFE70B]" />
               <span>Import data</span>
             </button>
 
@@ -158,8 +158,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               title={hasEdits ? 'Reset saved edits back to seed.json' : 'Restore defaults from seed.json'}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 hasEdits
-                  ? 'bg-slate-900 text-[#FFE70B] hover:bg-slate-800'
-                  : 'bg-slate-900/10 hover:bg-slate-900/15 text-slate-900'
+                  ? 'bg-[#FFE70B] text-slate-950 hover:bg-yellow-300'
+                  : 'bg-white/10 hover:bg-white/20 text-stone-100 border border-white/15'
               }`}
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -171,7 +171,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               onClick={onToggleDarkMode}
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               title={darkMode ? 'Light mode' : 'Dark mode'}
-              className="hidden lg:inline-flex items-center justify-center p-1.5 rounded-lg bg-slate-900/10 hover:bg-slate-900/15 text-slate-900 transition-colors cursor-pointer"
+              className="hidden lg:inline-flex items-center justify-center p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-stone-100 border border-white/15 transition-colors cursor-pointer"
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>

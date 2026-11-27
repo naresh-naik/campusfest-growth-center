@@ -18,6 +18,7 @@ export const WeeklyComboChart: React.FC<WeeklyComboChartProps> = ({
   spendSeries,
 }) => {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [showTable, setShowTable] = useState(false);
 
   const data: CombinedWeek[] = useMemo(() => {
     const map = new Map<string, CombinedWeek>();
@@ -267,17 +268,31 @@ export const WeeklyComboChart: React.FC<WeeklyComboChartProps> = ({
                     width={step}
                     height={plotH}
                     fill="transparent"
-                    className="cursor-crosshair"
+                    className="cursor-crosshair focus:outline-2 focus:outline-[#3C78D8]"
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`Week of ${formatShortDate(d.period)}: ${formatNumber(d.registrations)} registrations, ${formatINR(d.spend)} net spend`}
                     onMouseEnter={() => setHoveredIdx(i)}
                     onMouseLeave={() => setHoveredIdx(null)}
+                    onFocus={() => setHoveredIdx(i)}
+                    onClick={() => setHoveredIdx(i)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowRight') {
+                        e.preventDefault();
+                        setHoveredIdx((idx) => (idx === null ? 0 : Math.min(data.length - 1, idx + 1)));
+                      } else if (e.key === 'ArrowLeft') {
+                        e.preventDefault();
+                        setHoveredIdx((idx) => (idx === null ? 0 : Math.max(0, idx - 1)));
+                      }
+                    }}
                   />
                 </g>
               );
             })}
           </svg>
 
-          {/* Tooltip strip */}
-          <div className="mt-1.5 min-h-[30px] flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-stone-50 dark:bg-slate-800/70 border border-stone-200/70 dark:border-slate-700/70 text-xs text-slate-600 dark:text-slate-300">
+          {/* Tooltip strip + Accessible Table Toggle */}
+          <div className="mt-1.5 min-h-[30px] flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-stone-50 dark:bg-slate-800/70 border border-stone-200/70 dark:border-slate-700/70 text-xs text-slate-700 dark:text-slate-300">
             {hovered ? (
               <>
                 <span className="font-semibold text-slate-900 dark:text-slate-100">
@@ -289,16 +304,57 @@ export const WeeklyComboChart: React.FC<WeeklyComboChartProps> = ({
                     Registrations: <strong className="text-[#3C78D8] dark:text-blue-400">{formatNumber(hovered.registrations)}</strong>
                   </span>
                   <span>
-                    Net spend: <strong className="text-amber-600 dark:text-amber-400">{formatINR(hovered.spend)}</strong>
+                    Net spend: <strong className="text-amber-700 dark:text-amber-400">{formatINR(hovered.spend)}</strong>
                   </span>
                 </div>
               </>
             ) : (
-              <span className="text-slate-400 dark:text-slate-500">
-                Hover any week bar or spend node to inspect weekly acquisition and net ledger postings.
+              <span className="text-slate-500 dark:text-slate-400">
+                Hover, tap, or focus any week bar to inspect weekly registrations and net spend.
               </span>
             )}
+            <button
+              type="button"
+              onClick={() => setShowTable((s) => !s)}
+              aria-expanded={showTable}
+              className="text-[11px] font-semibold text-[#3C78D8] dark:text-blue-400 hover:underline cursor-pointer ml-auto"
+            >
+              {showTable ? 'Hide data table' : 'View data table'}
+            </button>
           </div>
+
+          {showTable && (
+            <div className="mt-2 overflow-x-auto rounded-lg border border-stone-200 dark:border-slate-800">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-stone-50 dark:bg-slate-800/70 border-b border-stone-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+                    <th className="px-3 py-2 font-semibold">Week starting</th>
+                    <th className="px-3 py-2 font-semibold text-right">Registrations</th>
+                    <th className="px-3 py-2 font-semibold text-right">Net spend (₹)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100 dark:divide-slate-800">
+                  {data.map((d) => (
+                    <tr
+                      key={d.period}
+                      className={d.period === '2025-04-07' ? 'bg-amber-50/70 dark:bg-amber-950/25' : ''}
+                    >
+                      <td className="px-3 py-1.5 font-medium text-slate-900 dark:text-slate-100">
+                        {formatShortDate(d.period)} ({d.period})
+                        {d.period === '2025-04-07' && (
+                          <span className="ml-2 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                            Event week
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{formatNumber(d.registrations)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{formatINR(d.spend)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </section>

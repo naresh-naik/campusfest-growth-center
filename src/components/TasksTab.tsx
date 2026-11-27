@@ -75,17 +75,22 @@ export const TasksTab: React.FC<TasksTabProps> = ({
     [tasks, todayIso]
   );
 
+  const activeCount = useMemo(
+    () => tasks.filter((t) => t.status !== 'done').length,
+    [tasks]
+  );
+
   return (
     <div className="space-y-5 animate-fade-up">
-      {/* Add Task Form */}
-      <section className="bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3.5">
+      {/* Active Work Header */}
+      <section className="bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-base font-bold text-slate-900 dark:text-slate-100">
-              Task Execution Board ({tasks.length} tasks)
+              Task Execution Board ({activeCount} active · {tasks.length} total tasks)
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Persisted in <code className="text-[11px]">tasks</code> · Overdue items (due before {todayIso} and not Done) show a red border
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Active work appears first · Overdue items (due before {todayIso} and not Done) show a red border
             </p>
           </div>
           {overdueCount > 0 && (
@@ -95,126 +100,9 @@ export const TasksTab: React.FC<TasksTabProps> = ({
             </span>
           )}
         </div>
-
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end text-xs">
-          <div className="sm:col-span-2">
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Task title
-            </label>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Launch D-3 WhatsApp reconfirm flow"
-              required
-              className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-stone-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#3C78D8]"
-            />
-          </div>
-
-          <div>
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Owner
-            </label>
-            <select
-              value={owner}
-              onChange={(e) => setOwner(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-stone-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#3C78D8]"
-            >
-              {TEAM_OWNERS.map((o) => (
-                <option key={o} value={o}>
-                  {o}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Due date
-            </label>
-            <input
-              type="date"
-              value={due}
-              onChange={(e) => setDue(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-stone-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#3C78D8] tabular-nums"
-            />
-          </div>
-
-          <div>
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Linked bet
-            </label>
-            <select
-              value={betId}
-              onChange={(e) => setBetId(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-stone-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#3C78D8]"
-            >
-              <option value="">None</option>
-              {bets.map((b) => (
-                <option key={b._id} value={b._id}>
-                  {b._id} · {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Linked campaign
-            </label>
-            <select
-              value={campaign}
-              onChange={(e) => setCampaign(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-stone-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#3C78D8]"
-            >
-              <option value="">None</option>
-              {campaigns.map((c) => (
-                <option key={c.campaign_id} value={c.campaign_name}>
-                  {c.campaign_id} · {c.campaign_name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              KPI
-            </label>
-            <input
-              type="text"
-              value={kpi}
-              onChange={(e) => setKpi(e.target.value)}
-              placeholder="e.g. D-3 reconfirm ≥ 80%"
-              className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-stone-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#3C78D8]"
-            />
-          </div>
-
-          <div className="sm:col-span-3">
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Notes
-            </label>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Optional context or threshold"
-              className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-stone-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#3C78D8]"
-            />
-          </div>
-
-          <div>
-            <button
-              type="submit"
-              className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#3C78D8] hover:bg-blue-700 text-white shadow-2xs cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Create task
-            </button>
-          </div>
-        </form>
       </section>
 
-      {/* Three-Column Kanban Board */}
+      {/* Three-Column Kanban Board (Active Work Above Creation) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
         {COLUMNS.map((col) => {
           const colTasks = tasks.filter((t) => t.status === col.status);
@@ -373,6 +261,142 @@ export const TasksTab: React.FC<TasksTabProps> = ({
           );
         })}
       </div>
+
+      {/* Add Task Form (below active board) */}
+      <section className="bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3.5">
+        <div>
+          <h3 className="font-display text-sm font-bold text-slate-900 dark:text-slate-100">
+            Create New Task
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            Assign an owner, due date, and target KPI; opens confirmation before saving.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end text-xs">
+          <div className="sm:col-span-2">
+            <label htmlFor="task-new-title" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Task title
+            </label>
+            <input
+              id="task-new-title"
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Launch D-3 WhatsApp reconfirm flow"
+              required
+              className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-stone-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#3C78D8]"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="task-new-owner" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Owner
+            </label>
+            <select
+              id="task-new-owner"
+              value={owner}
+              onChange={(e) => setOwner(e.target.value)}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-stone-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#3C78D8]"
+            >
+              {TEAM_OWNERS.map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="task-new-due" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Due date
+            </label>
+            <input
+              id="task-new-due"
+              type="date"
+              value={due}
+              onChange={(e) => setDue(e.target.value)}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-stone-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#3C78D8] tabular-nums"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="task-new-bet" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Linked bet
+            </label>
+            <select
+              id="task-new-bet"
+              value={betId}
+              onChange={(e) => setBetId(e.target.value)}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-stone-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#3C78D8]"
+            >
+              <option value="">None</option>
+              {bets.map((b) => (
+                <option key={b._id} value={b._id}>
+                  {b._id} · {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="task-new-campaign" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Linked campaign
+            </label>
+            <select
+              id="task-new-campaign"
+              value={campaign}
+              onChange={(e) => setCampaign(e.target.value)}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-stone-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#3C78D8]"
+            >
+              <option value="">None</option>
+              {campaigns.map((c) => (
+                <option key={c.campaign_id} value={c.campaign_name}>
+                  {c.campaign_id} · {c.campaign_name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label htmlFor="task-new-kpi" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              KPI
+            </label>
+            <input
+              id="task-new-kpi"
+              type="text"
+              value={kpi}
+              onChange={(e) => setKpi(e.target.value)}
+              placeholder="e.g. D-3 reconfirm ≥ 80%"
+              className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-stone-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#3C78D8]"
+            />
+          </div>
+
+          <div className="sm:col-span-3">
+            <label htmlFor="task-new-notes" className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Notes
+            </label>
+            <input
+              id="task-new-notes"
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Optional context or threshold"
+              className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-stone-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#3C78D8]"
+            />
+          </div>
+
+          <div>
+            <button
+              type="submit"
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#3C78D8] hover:bg-blue-700 text-white shadow-2xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Create task
+            </button>
+          </div>
+        </form>
+      </section>
     </div>
   );
 };
