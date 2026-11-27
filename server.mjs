@@ -98,19 +98,34 @@ const server = http.createServer(async (req, res) => {
     }
     try {
       const parsed = JSON.parse((await readBody(req)) || '{}');
-      const model = parsed.model || cleanKey(process.env.GROQ_MODEL) || 'llama-3.3-70b-versatile';
-      const upstream = await postJsonIPv4(
-        'api.groq.com',
-        '/openai/v1/chat/completions',
-        { Authorization: `Bearer ${apiKey}` },
-        {
-          model,
-          messages: parsed.messages,
-          tools: parsed.tools,
-          tool_choice: parsed.tool_choice || 'auto',
-          temperature: parsed.temperature ?? 0.2,
+      const primary = parsed.model || cleanKey(process.env.GROQ_MODEL) || 'openai/gpt-oss-120b';
+      const candidates = [
+        primary,
+        ...['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile'].filter(
+          (m) => m !== primary
+        ),
+      ];
+      let upstream = { status: 502, body: '{}' };
+      for (const candidate of candidates) {
+        upstream = await postJsonIPv4(
+          'api.groq.com',
+          '/openai/v1/chat/completions',
+          { Authorization: `Bearer ${apiKey}` },
+          {
+            model: candidate,
+            messages: parsed.messages,
+            tools: parsed.tools,
+            tool_choice: parsed.tool_choice || 'auto',
+            temperature: parsed.temperature ?? 0.2,
+          }
+        );
+        if (
+          (upstream.status !== 400 && upstream.status !== 404) ||
+          !/does not exist|do not have access|model_not_found/i.test(upstream.body)
+        ) {
+          break;
         }
-      );
+      }
       res.writeHead(upstream.status, { 'Content-Type': 'application/json' });
       res.end(upstream.body);
     } catch (err) {

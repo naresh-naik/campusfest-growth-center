@@ -483,7 +483,7 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
             </button>
           </div>
           <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
-            {provider === 'gemini' ? 'gemini-3-flash-preview' : 'llama-3.3-70b-versatile'}
+            {provider === 'gemini' ? 'gemini-3-flash-preview' : 'openai/gpt-oss-120b'}
           </span>
         </div>
       </div>

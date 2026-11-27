@@ -117,19 +117,34 @@ function aiProxyPlugin(cfg: {
           tool_choice?: unknown;
           temperature?: number;
         };
-        const targetModel = parsed.model || cfg.groqModel || 'llama-3.3-70b-versatile';
-        const upstream = await postJsonIPv4(
-          'api.groq.com',
-          '/openai/v1/chat/completions',
-          { Authorization: `Bearer ${activeKey}` },
-          {
-            model: targetModel,
-            messages: parsed.messages,
-            tools: parsed.tools,
-            tool_choice: parsed.tool_choice || 'auto',
-            temperature: parsed.temperature ?? 0.2,
+        const primary = parsed.model || cfg.groqModel || 'openai/gpt-oss-120b';
+        const candidates = [
+          primary,
+          ...['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile'].filter(
+            (m) => m !== primary
+          ),
+        ];
+        let upstream = { status: 502, body: '{}' };
+        for (const candidate of candidates) {
+          upstream = await postJsonIPv4(
+            'api.groq.com',
+            '/openai/v1/chat/completions',
+            { Authorization: `Bearer ${activeKey}` },
+            {
+              model: candidate,
+              messages: parsed.messages,
+              tools: parsed.tools,
+              tool_choice: parsed.tool_choice || 'auto',
+              temperature: parsed.temperature ?? 0.2,
+            }
+          );
+          if (
+            (upstream.status !== 400 && upstream.status !== 404) ||
+            !/does not exist|do not have access|model_not_found/i.test(upstream.body)
+          ) {
+            break;
           }
-        );
+        }
         res.statusCode = upstream.status;
         res.setHeader('Content-Type', 'application/json');
         res.end(upstream.body);
@@ -218,7 +233,7 @@ export default defineConfig(({ mode }) => {
         geminiKey: cleanKey(env.GEMINI_API_KEY || env.API_KEY),
         geminiModel: cleanKey(env.GEMINI_MODEL) || 'gemini-3-flash-preview',
         groqKey: cleanKey(env.GROQ_API_KEY),
-        groqModel: cleanKey(env.GROQ_MODEL) || 'llama-3.3-70b-versatile',
+        groqModel: cleanKey(env.GROQ_MODEL) || 'openai/gpt-oss-120b',
       }),
     ],
   };

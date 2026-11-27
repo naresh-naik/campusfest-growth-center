@@ -1,5 +1,12 @@
 import https from 'node:https';
 
+const GROQ_FALLBACK_MODELS = [
+  'openai/gpt-oss-120b',
+  'qwen/qwen3.8-27b',
+  'openai/gpt-oss-20b',
+  'llama-3.3-70b-versatile',
+];
+
 function cleanKey(val) {
   return String(val || '').trim().replace(/^["']|["']$/g, '');
 }
@@ -38,6 +45,11 @@ function callGroqIPv4(apiKey, payload) {
   });
 }
 
+function isModelUnavailable(status, body) {
+  if (status !== 400 && status !== 404) return false;
+  return /does not exist|do not have access|model_not_found/i.test(body);
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'METHOD_NOT_ALLOWED', message: 'Use POST /api/groq' });
@@ -58,14 +70,22 @@ export default async function handler(req, res) {
 
   try {
     const parsed = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
-    const model = parsed.model || cleanKey(process.env.GROQ_MODEL) || 'llama-3.3-70b-versatile';
-    const upstream = await callGroqIPv4(activeKey, {
-      model,
-      messages: parsed.messages,
-      tools: parsed.tools,
-      tool_choice: parsed.tool_choice || 'auto',
-      temperature: parsed.temperature ?? 0.2,
-    });
+    const primary = parsed.model || cleanKey(process.env.GROQ_MODEL) || 'openai/gpt-oss-120b';
+    const candidates = [primary, ...GROQ_FALLBACK_MODELS.filter((m) => m !== primary)];
+
+    let upstream = { status: 502, body: '{}' };
+    for (const candidate of candidates) {
+      upstream = await callGroqIPv4(activeKey, {
+        model: candidate,
+        messages: parsed.messages,
+        tools: parsed.tools,
+        tool_choice: parsed.tool_choice || 'auto',
+        temperature: parsed.temperature ?? 0.2,
+      });
+      if (!isModelUnavailable(upstream.status, upstream.body)) {
+        break;
+      }
+    }
 
     res.status(upstream.status).setHeader('Content-Type', 'application/json');
     return res.send(upstream.body);
