@@ -1,12 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
-  Bot,
   Check,
   KeyRound,
   RefreshCw,
   Send,
-  Sparkles,
   Square,
   Trash2,
   Wrench,
@@ -391,22 +389,17 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
   const currentConnected = isProviderConnected(provider);
 
   return (
-    <aside className="min-w-0 bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden flex flex-col lg:sticky lg:top-[64px] lg:h-[calc(100vh-5rem)]">
+    <aside className="min-w-0 bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-xl overflow-hidden flex flex-col lg:sticky lg:top-[64px] lg:h-[calc(100vh-5rem)]">
       {/* Header */}
-      <div className="px-4 py-3 bg-gradient-to-r from-[#3C78D8]/8 via-blue-50/60 to-amber-50/70 dark:from-[#3C78D8]/20 dark:via-slate-900 dark:to-amber-950/20 border-b border-stone-200 dark:border-slate-800 space-y-2">
+      <div className="px-4 py-3 bg-stone-50/90 dark:bg-slate-900 border-b border-stone-200 dark:border-slate-800 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#3C78D8] text-[#FFE70B] flex items-center justify-center shadow-xs">
-              <Bot className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="font-display text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                AI Growth Analyst
-              </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Tool-calling over live <code className="text-[10px]">GC.*</code> state
-              </p>
-            </div>
+          <div>
+            <h2 className="font-display text-sm font-bold text-slate-900 dark:text-slate-100">
+              Growth Analyst
+            </h2>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Reads live campaign data, edits &amp; 2027 plan
+            </p>
           </div>
 
           <div className="flex items-center gap-1">
@@ -420,10 +413,10 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
                     : `Set session ${provider} API key`
                 }
                 aria-label="Configure session AI API key"
-                className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md cursor-pointer transition-colors border ${
                   sessionKeys[provider]
-                    ? 'bg-emerald-100/80 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900'
+                    : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900'
                 }`}
               >
                 <KeyRound className="w-2.5 h-2.5" />
@@ -431,9 +424,9 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
               </button>
             )}
             {currentServerConfigured && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-100/80 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Server key
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 px-2 py-0.5 rounded-md">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                Connected
               </span>
             )}
             {messages.length > 0 && (
@@ -442,7 +435,7 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
                 onClick={handleClearChat}
                 title="Clear conversation"
                 aria-label="Clear conversation"
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-stone-200/60 dark:hover:bg-slate-800 cursor-pointer"
+                className="p-1.5 rounded-md text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-stone-200/60 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -570,24 +563,23 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
       <div className="p-3.5 flex-1 overflow-y-auto space-y-3 min-h-[260px]">
         {messages.length === 0 ? (
           <div className="space-y-3">
-            <div className="rounded-xl border border-blue-200/80 dark:border-blue-900/60 bg-gradient-to-br from-blue-50/80 to-stone-50 dark:from-blue-950/30 dark:to-slate-900 p-3 text-xs text-slate-700 dark:text-slate-300 space-y-1.5">
-              <div className="flex items-center gap-1.5 font-bold text-[#3C78D8] dark:text-blue-400">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Ask the Live Growth Analyst</span>
-              </div>
-              <p className="leading-relaxed text-[11px]">
-                Every answer is computed via function-calling over your live edits, Supabase tasks, and 2027 forecast. Works with both <strong>Gemini</strong> and <strong>Groq</strong> keys.
+            <div className="rounded-lg border border-stone-200 dark:border-slate-800 bg-stone-50/70 dark:bg-slate-800/35 p-3 text-xs text-slate-700 dark:text-slate-300 space-y-1">
+              <p className="font-semibold text-slate-900 dark:text-slate-100">
+                Ask about 2025 performance or the 2027 plan
+              </p>
+              <p className="leading-relaxed text-[11px] text-slate-600 dark:text-slate-400">
+                Answers pull directly from your current numbers, saved edits, and task list. Any task proposal waits for your confirmation before saving.
               </p>
               {!currentConnected && serverStatus !== null && (
-                <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
-                  Enter a {provider === 'groq' ? 'Groq' : 'Gemini'} key above (or switch provider) to run live queries.
+                <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300 pt-0.5">
+                  Paste a {provider === 'groq' ? 'Groq' : 'Gemini'} key above (or switch provider) to run queries.
                 </p>
               )}
             </div>
 
             <div className="space-y-1.5">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Try a question
+                Suggested questions
               </p>
               <div className="flex flex-col gap-1.5">
                 {SUGGESTION_CHIPS.map((chip) => (
@@ -596,7 +588,7 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
                     type="button"
                     disabled={!ready || thinking}
                     onClick={() => void sendMessage(chip)}
-                    className="text-left text-xs px-3 py-2 rounded-xl border border-stone-200 dark:border-slate-800 bg-stone-50/70 dark:bg-slate-800/40 hover:border-[#3C78D8]/60 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer disabled:opacity-50"
+                    className="text-left text-xs px-3 py-2 rounded-lg border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[#3C78D8] hover:bg-blue-50/40 dark:hover:bg-blue-950/25 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer disabled:opacity-50"
                   >
                     {chip}
                   </button>

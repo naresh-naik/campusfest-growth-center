@@ -110,10 +110,10 @@ export const Plan2027Tab: React.FC<Plan2027TabProps> = ({
   const sourceBars = useMemo(() => {
     const items = [
       { key: 'Squads', label: 'S1 Squad Passes', value: forecast.channels.Squads?.visitors_pre ?? 0, color: 'bg-[#3C78D8]' },
-      { key: 'Plus-One', label: 'S3 Plus-One Ladder', value: forecast.channels['Plus-One']?.visitors_pre ?? 0, color: 'bg-indigo-500' },
-      { key: 'Organic', label: 'Organic Search', value: forecast.channels.Organic?.visitors_pre ?? 0, color: 'bg-emerald-500' },
-      { key: 'Doors-Open', label: 'S2 Doors-Open Recovered', value: forecast.doors_open_recovered, color: 'bg-violet-500' },
-      { key: 'Paid', label: 'S5 Paid Social Retarget', value: forecast.channels.Paid?.visitors_pre ?? 0, color: 'bg-sky-500' },
+      { key: 'Plus-One', label: 'S3 Plus-One Ladder', value: forecast.channels['Plus-One']?.visitors_pre ?? 0, color: 'bg-[#3C78D8]/80' },
+      { key: 'Organic', label: 'Organic Search', value: forecast.channels.Organic?.visitors_pre ?? 0, color: 'bg-[#3C78D8]/60' },
+      { key: 'Doors-Open', label: 'S2 Doors-Open Recovered', value: forecast.doors_open_recovered, color: 'bg-slate-600 dark:bg-slate-400' },
+      { key: 'Paid', label: 'S5 Paid Social Retarget', value: forecast.channels.Paid?.visitors_pre ?? 0, color: 'bg-[#3C78D8]/40' },
       { key: 'Walk-ins', label: 'Unattributed Walk-ins', value: forecast.walkins, color: 'bg-[#FFE70B] border border-amber-500' },
       { key: 'Tomorrow', label: 'S4 Tomorrow Pass', value: forecast.tomorrow_pass, color: 'bg-amber-500' },
     ];
@@ -184,8 +184,8 @@ export const Plan2027Tab: React.FC<Plan2027TabProps> = ({
 
         {/* Forecast KPI Tiles */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-          <div className="rounded-xl border border-blue-200 dark:border-blue-900/70 bg-gradient-to-br from-blue-50/90 to-white dark:from-blue-950/35 dark:to-slate-900 p-4">
-            <div className="flex items-center justify-between text-xs font-semibold text-[#3C78D8] dark:text-blue-400">
+          <div className="rounded-xl border border-[#3C78D8]/45 border-t-[3px] border-t-[#3C78D8] bg-white dark:bg-slate-900 p-4">
+            <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#3C78D8] dark:text-blue-400">
               <span>Forecast verified attendees</span>
               <Users className="w-4 h-4" />
             </div>
