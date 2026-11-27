@@ -3,8 +3,12 @@ import https from 'node:https';
 const GROQ_FALLBACK_MODELS = [
   'openai/gpt-oss-120b',
   'qwen/qwen3.8-27b',
+  'qwen/qwen3-32b',
   'openai/gpt-oss-20b',
   'llama-3.3-70b-versatile',
+  'meta-llama/llama-4-scout-17b-16e-instruct',
+  'meta-llama/llama-4-maverick-17b-128e-instruct',
+  'llama-3.1-8b-instant',
 ];
 
 function cleanKey(val) {
@@ -45,9 +49,10 @@ function callGroqIPv4(apiKey, payload) {
   });
 }
 
-function isModelUnavailable(status, body) {
+function shouldTryNextModel(status, body) {
+  if (status === 429) return true;
   if (status !== 400 && status !== 404) return false;
-  return /does not exist|do not have access|model_not_found/i.test(body);
+  return /does not exist|do not have access|model_not_found|rate_limit_exceeded/i.test(body);
 }
 
 export default async function handler(req, res) {
@@ -82,7 +87,7 @@ export default async function handler(req, res) {
         tool_choice: parsed.tool_choice || 'auto',
         temperature: parsed.temperature ?? 0.2,
       });
-      if (!isModelUnavailable(upstream.status, upstream.body)) {
+      if (!shouldTryNextModel(upstream.status, upstream.body)) {
         break;
       }
     }

@@ -13,6 +13,7 @@ import {
 import {
   AnalystApiError,
   checkServerAiStatus,
+  GROQ_FREE_MODELS,
   runAnalystTurn,
   type AIProvider,
   type ConversationState,
@@ -166,6 +167,7 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const [provider, setProvider] = useState<AIProvider>('gemini');
+  const [groqModel, setGroqModel] = useState<string>('auto');
   const [errorState, setErrorState] = useState<{
     message: string;
     lastPrompt: string;
@@ -247,6 +249,7 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
           asOf,
           collections,
         },
+        groqModel,
         sessionApiKey: effectiveKey,
         abortSignal: controller.signal,
       });
@@ -473,9 +476,24 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
               Groq
             </button>
           </div>
-          <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
-            {provider === 'gemini' ? 'gemini-3-flash-preview' : 'openai/gpt-oss-120b'}
-          </span>
+          {provider === 'gemini' ? (
+            <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+              gemini-3-flash-preview
+            </span>
+          ) : (
+            <select
+              aria-label="Groq free model"
+              value={groqModel}
+              onChange={(e) => setGroqModel(e.target.value)}
+              className="max-w-[175px] px-2 py-0.5 rounded-md text-[10px] font-mono bg-white dark:bg-slate-950 border border-stone-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#3C78D8]"
+            >
+              {GROQ_FREE_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
 

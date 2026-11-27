@@ -120,9 +120,16 @@ function aiProxyPlugin(cfg: {
         const primary = parsed.model || cfg.groqModel || 'openai/gpt-oss-120b';
         const candidates = [
           primary,
-          ...['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile'].filter(
-            (m) => m !== primary
-          ),
+          ...[
+            'openai/gpt-oss-120b',
+            'qwen/qwen3.8-27b',
+            'qwen/qwen3-32b',
+            'openai/gpt-oss-20b',
+            'llama-3.3-70b-versatile',
+            'meta-llama/llama-4-scout-17b-16e-instruct',
+            'meta-llama/llama-4-maverick-17b-128e-instruct',
+            'llama-3.1-8b-instant',
+          ].filter((m) => m !== primary),
         ];
         let upstream = { status: 502, body: '{}' };
         for (const candidate of candidates) {
@@ -139,8 +146,9 @@ function aiProxyPlugin(cfg: {
             }
           );
           if (
-            (upstream.status !== 400 && upstream.status !== 404) ||
-            !/does not exist|do not have access|model_not_found/i.test(upstream.body)
+            upstream.status !== 429 &&
+            ((upstream.status !== 400 && upstream.status !== 404) ||
+              !/does not exist|do not have access|model_not_found|rate_limit_exceeded/i.test(upstream.body))
           ) {
             break;
           }

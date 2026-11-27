@@ -248,14 +248,27 @@ async function runGeminiLoop(params: {
   };
 }
 
+export const GROQ_FREE_MODELS = [
+  { id: 'auto', label: 'Auto (all free models)' },
+  { id: 'openai/gpt-oss-120b', label: 'openai/gpt-oss-120b' },
+  { id: 'qwen/qwen3.8-27b', label: 'qwen/qwen3.8-27b' },
+  { id: 'qwen/qwen3-32b', label: 'qwen/qwen3-32b' },
+  { id: 'openai/gpt-oss-20b', label: 'openai/gpt-oss-20b' },
+  { id: 'llama-3.3-70b-versatile', label: 'llama-3.3-70b-versatile' },
+  { id: 'meta-llama/llama-4-scout-17b-16e-instruct', label: 'llama-4-scout-17b' },
+  { id: 'meta-llama/llama-4-maverick-17b-128e-instruct', label: 'llama-4-maverick-17b' },
+  { id: 'llama-3.1-8b-instant', label: 'llama-3.1-8b-instant' },
+] as const;
+
 async function runGroqLoop(params: {
   state: ConversationState;
   userMessage: string;
   toolCtx: ToolExecutionContext;
+  groqModel?: string;
   sessionApiKey?: string;
   abortSignal?: AbortSignal;
 }): Promise<AnalystTurnResult> {
-  const { state, userMessage, toolCtx, sessionApiKey, abortSignal } = params;
+  const { state, userMessage, toolCtx, groqModel, sessionApiKey, abortSignal } = params;
 
   const baseMessages: GroqMessage[] =
     state.groq.length > 0
@@ -291,6 +304,7 @@ async function runGroqLoop(params: {
       headers,
       signal: abortSignal,
       body: JSON.stringify({
+        ...(groqModel && groqModel !== 'auto' ? { model: groqModel } : {}),
         messages: workingMessages,
         tools: openAiTools,
         tool_choice: 'auto',
@@ -389,6 +403,7 @@ export async function runAnalystTurn(params: {
   state: ConversationState;
   userMessage: string;
   context: Omit<ToolExecutionContext, 'onProposeTask'>;
+  groqModel?: string;
   sessionApiKey?: string;
   abortSignal?: AbortSignal;
 }): Promise<AnalystTurnResult> {
@@ -404,6 +419,7 @@ export async function runAnalystTurn(params: {
       state: params.state,
       userMessage: params.userMessage,
       toolCtx,
+      groqModel: params.groqModel,
       sessionApiKey: params.sessionApiKey,
       abortSignal: params.abortSignal,
     });
