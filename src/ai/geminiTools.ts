@@ -316,15 +316,28 @@ export const GEMINI_TOOL_DECLARATIONS = [
 ] as const;
 
 export function toOpenAITools(declarations = GEMINI_TOOL_DECLARATIONS) {
-  const convertSchema = (node: unknown): unknown => {
+  const convertSchema = (node: unknown, isOptionalProp = false): unknown => {
     if (!node || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map(convertSchema);
+    if (Array.isArray(node)) return node.map((item) => convertSchema(item, false));
+
+    const obj = node as Record<string, unknown>;
+    const requiredSet = new Set(Array.isArray(obj.required) ? (obj.required as string[]) : []);
     const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+
+    for (const [k, v] of Object.entries(obj)) {
       if (k === 'type' && typeof v === 'string') {
-        out[k] = v.toLowerCase();
+        const lower = v.toLowerCase();
+        out[k] = isOptionalProp ? [lower, 'null'] : lower;
+      } else if (k === 'enum' && Array.isArray(v)) {
+        out[k] = isOptionalProp && !v.includes(null) ? [...v, null] : v;
+      } else if (k === 'properties' && v && typeof v === 'object') {
+        const propsOut: Record<string, unknown> = {};
+        for (const [propName, propSchema] of Object.entries(v as Record<string, unknown>)) {
+          propsOut[propName] = convertSchema(propSchema, !requiredSet.has(propName));
+        }
+        out[k] = propsOut;
       } else {
-        out[k] = convertSchema(v);
+        out[k] = convertSchema(v, false);
       }
     }
     return out;
@@ -335,7 +348,7 @@ export function toOpenAITools(declarations = GEMINI_TOOL_DECLARATIONS) {
     function: {
       name: decl.name,
       description: decl.description,
-      parameters: convertSchema(decl.parameters),
+      parameters: convertSchema(decl.parameters, false),
     },
   }));
 }
