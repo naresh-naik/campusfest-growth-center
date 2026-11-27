@@ -72,7 +72,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
           {funnel.verified_admission_events > 0
             ? `${formatNumber(funnel.verified_admission_events)} verified scans · ${formatNumber(funnel.excluded_non_external_admissions)} staff/internal excluded`
-            : `Doors snapshot: ${funnel.doors_snapshot.slice(0, 10)}`}
+            : `Snapshot: ${funnel.doors_snapshot.slice(0, 10)}`}
         </span>
       </div>
 
@@ -81,9 +81,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         <div className="rounded-xl border border-amber-300/90 dark:border-amber-800/70 border-l-4 border-l-[#FFE70B] bg-amber-50/70 dark:bg-amber-950/25 p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300">
-              Pre-Event Projection · {projection.days_to_event} days remaining
+              Pre-event projection · {projection.days_to_event} days remaining
             </span>
-            <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-md bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-amber-200 dark:border-amber-800 max-w-full break-words">
+            <span className="text-[11px] font-mono text-slate-600 dark:text-slate-300 max-w-full break-words">
               {projection.method}
             </span>
           </div>
@@ -134,103 +134,115 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       )}
 
       {/* KPI Tiles */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        {/* 1. Verified attendees (North Star) */}
-        <KpiCard
-          title="Verified attendees"
-          badge="North star"
-          value={formatNumber(funnel.verified_unique_visitors)}
-          goalText={`Goal ${formatNumber(target.unique_external_visitors_goal)} · ${formatPct(vs_target.visitors_pct, 0)}`}
-          progress={vs_target.visitors_pct}
-          highlight
-          footnote={
-            funnel.verified_unique_visitors > 0
-              ? `${formatNumber(funnel.registered_visitors)} registered + ${formatNumber(funnel.walk_in_visitors)} walk-ins · ${formatNumber(funnel.repeat_admissions)} repeat entries excluded`
-              : 'Event opens 12 Apr 2025 10:00 IST'
-          }
-        />
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-4">
+        {/* 1. Verified attendees (Primary Goal) */}
+        <div className="xl:col-span-2">
+          <KpiCard
+            title="Verified attendees"
+            badge="Primary goal"
+            value={formatNumber(funnel.verified_unique_visitors)}
+            goalText={`Goal ${formatNumber(target.unique_external_visitors_goal)} · ${formatPct(vs_target.visitors_pct, 0)}`}
+            progress={vs_target.visitors_pct}
+            highlight
+            footnote={
+              funnel.verified_unique_visitors > 0
+                ? `${formatNumber(funnel.registered_visitors)} registered + ${formatNumber(funnel.walk_in_visitors)} walk-ins · ${formatNumber(funnel.repeat_admissions)} repeat entries excluded`
+                : 'Event opens 12 Apr 2025 10:00 IST'
+            }
+          />
+        </div>
 
         {/* 2. Registrations vs goal */}
-        <KpiCard
-          title="Registrations"
-          value={formatNumber(funnel.registrations)}
-          goalText={`Goal ${formatNumber(target.registration_goal)} · ${formatPct(vs_target.registrations_pct, 0)}`}
-          progress={vs_target.registrations_pct}
-          footnote={
-            funnel.reg_per_identified != null
-              ? `${formatPct(funnel.reg_per_identified, 0)} reg/identified · ${formatNumber(funnel.identified_external_people)} identified`
-              : `${formatNumber(funnel.identified_external_people)} identified external people`
-          }
-        />
+        <div className="xl:col-span-2">
+          <KpiCard
+            title="Registrations"
+            value={formatNumber(funnel.registrations)}
+            goalText={`Goal ${formatNumber(target.registration_goal)} · ${formatPct(vs_target.registrations_pct, 0)}`}
+            progress={vs_target.registrations_pct}
+            footnote={
+              funnel.reg_per_identified != null
+                ? `${formatPct(funnel.reg_per_identified, 0)} reg/identified · ${formatNumber(funnel.identified_external_people)} identified`
+                : `${formatNumber(funnel.identified_external_people)} identified external people`
+            }
+          />
+        </div>
 
         {/* 3. Confirmed at doors (+ cancelled and waitlisted) */}
-        <KpiCard
-          title="Confirmed at doors"
-          value={formatNumber(funnel.status_at_doors.confirmed)}
-          goalText={
-            funnel.registrations > 0
-              ? `${formatPct(funnel.status_at_doors.confirmed / funnel.registrations, 1)} of registrations`
-              : 'No registrations yet'
-          }
-          footnote={
-            <span className="flex flex-wrap gap-x-3 gap-y-0.5">
-              <span>
-                Cancelled: <strong className="text-slate-700 dark:text-slate-200">{formatNumber(funnel.status_at_doors.cancelled)}</strong>
+        <div className="xl:col-span-2">
+          <KpiCard
+            title="Confirmed at doors"
+            value={formatNumber(funnel.status_at_doors.confirmed)}
+            goalText={
+              funnel.registrations > 0
+                ? `${formatPct(funnel.status_at_doors.confirmed / funnel.registrations, 1)} of registrations`
+                : 'No registrations yet'
+            }
+            footnote={
+              <span className="flex flex-wrap gap-x-3 gap-y-0.5">
+                <span>
+                  Cancelled: <strong className="text-slate-700 dark:text-slate-200">{formatNumber(funnel.status_at_doors.cancelled)}</strong>
+                </span>
+                <span>
+                  Waitlisted: <strong className="text-amber-700 dark:text-amber-400">{formatNumber(funnel.status_at_doors.waitlisted)}</strong>
+                </span>
+                <span>
+                  Interested: <strong className="text-slate-700 dark:text-slate-200">{formatNumber(funnel.status_at_doors.interested)}</strong>
+                </span>
               </span>
-              <span>
-                Waitlisted: <strong className="text-amber-700 dark:text-amber-400">{formatNumber(funnel.status_at_doors.waitlisted)}</strong>
-              </span>
-              <span>
-                Interested: <strong className="text-slate-700 dark:text-slate-200">{formatNumber(funnel.status_at_doors.interested)}</strong>
-              </span>
-            </span>
-          }
-        />
+            }
+          />
+        </div>
 
         {/* 4. Show rate (ONLY after the event) */}
         {showPostEventRate && (
-          <KpiCard
-            title="Show rate"
-            badge="Post-event"
-            value={formatPct(funnel.show_rate_confirmed, 1)}
-            goalText="Verified registered ÷ confirmed at doors"
-            progress={funnel.show_rate_confirmed}
-            footnote={
-              funnel.confirmed_no_shows != null
-                ? `${formatNumber(funnel.confirmed_no_shows)} confirmed no-shows`
-                : undefined
-            }
-          />
+          <div className="xl:col-span-2">
+            <KpiCard
+              title="Show rate"
+              badge="Post-event"
+              value={formatPct(funnel.show_rate_confirmed, 1)}
+              goalText="Verified registered ÷ confirmed at doors"
+              progress={funnel.show_rate_confirmed}
+              footnote={
+                funnel.confirmed_no_shows != null
+                  ? `${formatNumber(funnel.confirmed_no_shows)} confirmed no-shows`
+                  : undefined
+              }
+            />
+          </div>
         )}
 
         {/* 5. Spend vs budget */}
-        <KpiCard
-          title="Spend vs budget"
-          value={formatINR(funnel.spend_inr)}
-          goalText={`Budget ${formatINR(target.marketing_budget_inr)} · ${formatPct(vs_target.budget_used_pct, 0)}`}
-          progress={vs_target.budget_used_pct}
-          footnote={`${target.target_version} (${target.source})`}
-        />
+        <div className={showPostEventRate ? 'xl:col-span-2' : 'xl:col-span-3'}>
+          <KpiCard
+            title="Spend vs budget"
+            value={formatINR(funnel.spend_inr)}
+            goalText={`Budget ${formatINR(target.marketing_budget_inr)} · ${formatPct(vs_target.budget_used_pct, 0)}`}
+            progress={vs_target.budget_used_pct}
+            footnote={`${target.target_version} (${target.source})`}
+          />
+        </div>
 
         {/* 6. ₹ per verified attendee (₹ per registration before the event) */}
-        <KpiCard
-          title={isPostEventCost ? '₹ per verified attendee' : '₹ per registration'}
-          value={
-            isPostEventCost
-              ? formatINR(funnel.cost_per_visitor_inr, 1)
-              : formatINR(funnel.cost_per_registration_inr, 1)
-          }
-          goalText={
-            isPostEventCost
-              ? `₹ per registration: ${formatINR(funnel.cost_per_registration_inr, 1)}`
-              : 'Pre-event unit cost (₹/attendee unlocks after event)'
-          }
-          footnote={
-            isPostEventCost
-              ? `${formatINR(funnel.spend_inr)} ÷ ${formatNumber(funnel.verified_unique_visitors)} verified attendees`
-              : `${formatINR(funnel.spend_inr)} ÷ ${formatNumber(funnel.registrations)} registrations`
-          }
-        />
+        <div className={showPostEventRate ? 'xl:col-span-2' : 'sm:col-span-2 xl:col-span-3'}>
+          <KpiCard
+            title={isPostEventCost ? '₹ per verified attendee' : '₹ per registration'}
+            value={
+              isPostEventCost
+                ? formatINR(funnel.cost_per_visitor_inr, 1)
+                : formatINR(funnel.cost_per_registration_inr, 1)
+            }
+            goalText={
+              isPostEventCost
+                ? `₹ per registration: ${formatINR(funnel.cost_per_registration_inr, 1)}`
+                : 'Pre-event cost per reg (attendee CAC tracked post-event)'
+            }
+            footnote={
+              isPostEventCost
+                ? `${formatINR(funnel.spend_inr)} ÷ ${formatNumber(funnel.verified_unique_visitors)} verified attendees`
+                : `${formatINR(funnel.spend_inr)} ÷ ${formatNumber(funnel.registrations)} registrations`
+            }
+          />
+        </div>
       </div>
 
       {/* Charts */}

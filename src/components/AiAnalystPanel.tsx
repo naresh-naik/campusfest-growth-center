@@ -395,10 +395,10 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-sm font-bold text-slate-900 dark:text-slate-100">
-              Growth Analyst
+              Metrics Q&amp;A
             </h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Reads live campaign data, edits &amp; 2027 plan
+              Query live 2025 numbers, edits &amp; 2027 model
             </p>
           </div>
 
@@ -412,7 +412,7 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
                     ? `Session ${provider} key active (click to manage)`
                     : `Set session ${provider} API key`
                 }
-                aria-label="Configure session AI API key"
+                aria-label="Configure session API key"
                 className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md cursor-pointer transition-colors border ${
                   sessionKeys[provider]
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900'
@@ -511,11 +511,11 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
 
       {/* Session-Only API Key Card (supports Gemini or Groq) */}
       {!currentServerConfigured && showKeyForm && (
-        <div className="p-3.5 bg-amber-50/90 dark:bg-amber-950/35 border-b border-amber-200 dark:border-amber-900/70 space-y-2 text-xs">
+        <div className="px-3.5 py-2.5 bg-amber-50/90 dark:bg-amber-950/35 border-b border-amber-200 dark:border-amber-900/70 space-y-1.5 text-xs shrink-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 font-bold text-amber-900 dark:text-amber-300">
               <KeyRound className="w-3.5 h-3.5" />
-              <span>Connect {provider === 'groq' ? 'Groq' : 'Gemini'} API Key (Session-Only)</span>
+              <span>{provider === 'groq' ? 'Groq' : 'Gemini'} API Key (This Tab Only)</span>
             </div>
             {sessionKeys[provider] && (
               <button
@@ -528,7 +528,7 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
             )}
           </div>
           <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
-            Paste a <strong>Gemini</strong> or <strong>Groq</strong> (<code className="text-[10px]">gsk_...</code>) API key for this tab only (held in memory, never saved to client code or storage).
+            Paste a <strong>Gemini</strong> or <strong>Groq</strong> (<code className="text-[10px]">gsk_...</code>) key in memory for this session.
           </p>
           <form onSubmit={handleSaveSessionKey} className="flex items-center gap-1.5">
             <input
@@ -560,19 +560,19 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
       )}
 
       {/* Messages / Empty State */}
-      <div className="p-3.5 flex-1 overflow-y-auto space-y-3 min-h-[260px]">
+      <div className="p-3.5 flex-1 min-h-0 overflow-y-auto space-y-3">
         {messages.length === 0 ? (
           <div className="space-y-3">
             <div className="rounded-lg border border-stone-200 dark:border-slate-800 bg-stone-50/70 dark:bg-slate-800/35 p-3 text-xs text-slate-700 dark:text-slate-300 space-y-1">
               <p className="font-semibold text-slate-900 dark:text-slate-100">
-                Ask about 2025 performance or the 2027 plan
+                Query 2025 performance or the 2027 model
               </p>
               <p className="leading-relaxed text-[11px] text-slate-600 dark:text-slate-400">
-                Answers pull directly from your current numbers, saved edits, and task list. Any task proposal waits for your confirmation before saving.
+                Figures pull from live campaign data, saved edits, and tasks. Proposed tasks wait for your confirmation.
               </p>
               {!currentConnected && serverStatus !== null && (
                 <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300 pt-0.5">
-                  Paste a {provider === 'groq' ? 'Groq' : 'Gemini'} key above (or switch provider) to run queries.
+                  Add a {provider === 'groq' ? 'Groq' : 'Gemini'} key above (or switch provider) to run queries.
                 </p>
               )}
             </div>
@@ -776,7 +776,7 @@ export const AiAnalystPanel: React.FC<AiAnalystPanelProps> = ({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={!ready || thinking}
-            placeholder={`Ask ${provider === 'groq' ? 'Groq' : 'Gemini'} analyst...`}
+            placeholder="Ask about metrics, campaigns, or 2027..."
             className="w-full bg-transparent text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none disabled:opacity-50"
           />
           <button

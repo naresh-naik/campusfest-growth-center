@@ -445,7 +445,7 @@ export function App() {
     saveCollection('tasks', nextTasks);
     setCollections({ ...collections, tasks: nextTasks });
     void syncTaskUpsert(newTask);
-    showToast('ok', `Created task ${id} from AI Growth Analyst.`);
+    showToast('ok', `Created task ${id} from Metrics Q&A.`);
     return id;
   };
 
