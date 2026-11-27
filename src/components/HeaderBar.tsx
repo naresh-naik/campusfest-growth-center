@@ -49,8 +49,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   };
 
   return (
-    <header className="relative w-full bg-[#FFE70B] text-slate-900 border-b border-slate-900/15">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <header className="relative w-full bg-[#FFE70B] text-slate-900 border-b border-slate-900/15 overflow-hidden">
+      <div className="absolute inset-0 header-dot-grid pointer-events-none" aria-hidden="true" />
+      <div className="relative max-w-[1440px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         {/* Title & Editorial Subtitle */}
         <div className="flex items-center justify-between gap-3">
           <div>
