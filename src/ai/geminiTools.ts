@@ -315,6 +315,31 @@ export const GEMINI_TOOL_DECLARATIONS = [
   },
 ] as const;
 
+export function toOpenAITools(declarations = GEMINI_TOOL_DECLARATIONS) {
+  const convertSchema = (node: unknown): unknown => {
+    if (!node || typeof node !== 'object') return node;
+    if (Array.isArray(node)) return node.map(convertSchema);
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+      if (k === 'type' && typeof v === 'string') {
+        out[k] = v.toLowerCase();
+      } else {
+        out[k] = convertSchema(v);
+      }
+    }
+    return out;
+  };
+
+  return declarations.map((decl) => ({
+    type: 'function' as const,
+    function: {
+      name: decl.name,
+      description: decl.description,
+      parameters: convertSchema(decl.parameters),
+    },
+  }));
+}
+
 function getSavedForecastOverrides(settings: SettingsDoc[]): Partial<ForecastAssumptions> {
   const doc = settings.find((s) => s._id === 'forecast');
   if (!doc) return { scenario: 'base' };

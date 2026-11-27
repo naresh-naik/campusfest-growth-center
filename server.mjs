@@ -36,18 +36,19 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-function callGeminiIPv4(model, apiKey, payload) {
+function postJsonIPv4(hostname, reqPath, headers, payload) {
   return new Promise((resolve, reject) => {
     const json = JSON.stringify(payload);
     const req = https.request(
       {
-        hostname: 'generativelanguage.googleapis.com',
-        path: `/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        hostname,
+        path: reqPath,
         method: 'POST',
         family: 4,
         headers: {
           'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(json),
+          'Content-Length': String(Buffer.byteLength(json)),
+          ...headers,
         },
         timeout: 45000,
       },
@@ -63,7 +64,7 @@ function callGeminiIPv4(model, apiKey, payload) {
       }
     );
     req.on('error', reject);
-    req.on('timeout', () => req.destroy(new Error('Gemini API request timed out after 45s.')));
+    req.on('timeout', () => req.destroy(new Error(`API (${hostname}) timed out after 45s.`)));
     req.write(json);
     req.end();
   });
@@ -71,10 +72,54 @@ function callGeminiIPv4(model, apiKey, payload) {
 
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
-  const serverKey = cleanKey(process.env.GEMINI_API_KEY || process.env.API_KEY);
+  const geminiServerKey = cleanKey(process.env.GEMINI_API_KEY || process.env.API_KEY);
+  const groqServerKey = cleanKey(process.env.GROQ_API_KEY);
 
   if (urlPath === '/api/gemini/status' && req.method === 'GET') {
-    return sendJson(res, 200, { serverConfigured: Boolean(serverKey) });
+    return sendJson(res, 200, {
+      serverConfigured: Boolean(geminiServerKey),
+      geminiConfigured: Boolean(geminiServerKey),
+      groqConfigured: Boolean(groqServerKey),
+    });
+  }
+
+  if (urlPath === '/api/groq') {
+    if (req.method !== 'POST') {
+      return sendJson(res, 405, { error: 'METHOD_NOT_ALLOWED', message: 'Use POST /api/groq' });
+    }
+    const headerKeyRaw = req.headers['x-groq-api-key'];
+    const sessionKey = cleanKey(Array.isArray(headerKeyRaw) ? headerKeyRaw[0] : headerKeyRaw);
+    const apiKey = groqServerKey || sessionKey;
+    if (!apiKey) {
+      return sendJson(res, 503, {
+        error: 'GROQ_API_KEY_NOT_CONFIGURED',
+        message: 'No Groq API key is configured. Enter a session key or set GROQ_API_KEY on the server.',
+      });
+    }
+    try {
+      const parsed = JSON.parse((await readBody(req)) || '{}');
+      const model = parsed.model || cleanKey(process.env.GROQ_MODEL) || 'llama-3.3-70b-versatile';
+      const upstream = await postJsonIPv4(
+        'api.groq.com',
+        '/openai/v1/chat/completions',
+        { Authorization: `Bearer ${apiKey}` },
+        {
+          model,
+          messages: parsed.messages,
+          tools: parsed.tools,
+          tool_choice: parsed.tool_choice || 'auto',
+          temperature: parsed.temperature ?? 0.2,
+        }
+      );
+      res.writeHead(upstream.status, { 'Content-Type': 'application/json' });
+      res.end(upstream.body);
+    } catch (err) {
+      return sendJson(res, 502, {
+        error: 'UPSTREAM_ERROR',
+        message: err instanceof Error ? err.message : 'Failed to call Groq API.',
+      });
+    }
+    return;
   }
 
   if (urlPath === '/api/gemini') {
@@ -83,7 +128,7 @@ const server = http.createServer(async (req, res) => {
     }
     const headerKeyRaw = req.headers['x-gemini-api-key'];
     const sessionKey = cleanKey(Array.isArray(headerKeyRaw) ? headerKeyRaw[0] : headerKeyRaw);
-    const apiKey = serverKey || sessionKey;
+    const apiKey = geminiServerKey || sessionKey;
     if (!apiKey) {
       return sendJson(res, 503, {
         error: 'GEMINI_API_KEY_NOT_CONFIGURED',
@@ -93,12 +138,17 @@ const server = http.createServer(async (req, res) => {
     try {
       const parsed = JSON.parse((await readBody(req)) || '{}');
       const model = parsed.model || cleanKey(process.env.GEMINI_MODEL) || 'gemini-3-flash-preview';
-      const upstream = await callGeminiIPv4(model, apiKey, {
-        contents: parsed.contents,
-        tools: parsed.tools,
-        systemInstruction: parsed.systemInstruction,
-        generationConfig: parsed.generationConfig,
-      });
+      const upstream = await postJsonIPv4(
+        'generativelanguage.googleapis.com',
+        `/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {},
+        {
+          contents: parsed.contents,
+          tools: parsed.tools,
+          systemInstruction: parsed.systemInstruction,
+          generationConfig: parsed.generationConfig,
+        }
+      );
       res.writeHead(upstream.status, { 'Content-Type': 'application/json' });
       res.end(upstream.body);
     } catch (err) {

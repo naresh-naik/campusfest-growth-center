@@ -23,22 +23,24 @@ function cleanKey(val: string | undefined): string {
   return (val || '').trim().replace(/^["']|["']$/g, '');
 }
 
-function callGeminiIPv4(
-  model: string,
-  apiKey: string,
+function postJsonIPv4(
+  hostname: string,
+  path: string,
+  headers: Record<string, string>,
   payload: Record<string, unknown>
 ): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
     const json = JSON.stringify(payload);
     const req = https.request(
       {
-        hostname: 'generativelanguage.googleapis.com',
-        path: `/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        hostname,
+        path,
         method: 'POST',
         family: 4,
         headers: {
           'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(json),
+          'Content-Length': String(Buffer.byteLength(json)),
+          ...headers,
         },
         timeout: 45000,
       },
@@ -55,29 +57,88 @@ function callGeminiIPv4(
     );
     req.on('error', reject);
     req.on('timeout', () => {
-      req.destroy(new Error('Gemini API request timed out after 45s.'));
+      req.destroy(new Error(`Upstream API (${hostname}) timed out after 45s.`));
     });
     req.write(json);
     req.end();
   });
 }
 
-function geminiProxyPlugin(apiKey: string, defaultModel: string): Plugin {
+function aiProxyPlugin(cfg: {
+  geminiKey: string;
+  geminiModel: string;
+  groqKey: string;
+  groqModel: string;
+}): Plugin {
   const handler = async (
     req: IncomingMessage,
     res: ServerResponse,
     next: () => void
   ) => {
     const urlPath = (req.url || '').split('?')[0];
-    if (!urlPath.startsWith('/api/gemini')) {
+    if (!urlPath.startsWith('/api/gemini') && !urlPath.startsWith('/api/groq')) {
       next();
       return;
     }
 
-    const serverKey = cleanKey(apiKey || process.env.GEMINI_API_KEY || process.env.API_KEY);
+    const geminiServerKey = cleanKey(cfg.geminiKey || process.env.GEMINI_API_KEY || process.env.API_KEY);
+    const groqServerKey = cleanKey(cfg.groqKey || process.env.GROQ_API_KEY);
 
     if (urlPath === '/api/gemini/status' && req.method === 'GET') {
-      sendJson(res, 200, { serverConfigured: Boolean(serverKey) });
+      sendJson(res, 200, {
+        serverConfigured: Boolean(geminiServerKey),
+        geminiConfigured: Boolean(geminiServerKey),
+        groqConfigured: Boolean(groqServerKey),
+      });
+      return;
+    }
+
+    if (urlPath === '/api/groq') {
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { error: 'METHOD_NOT_ALLOWED', message: 'Use POST /api/groq' });
+        return;
+      }
+      const headerKeyRaw = req.headers['x-groq-api-key'];
+      const sessionKey = cleanKey(Array.isArray(headerKeyRaw) ? headerKeyRaw[0] : headerKeyRaw);
+      const activeKey = groqServerKey || sessionKey;
+      if (!activeKey) {
+        sendJson(res, 503, {
+          error: 'GROQ_API_KEY_NOT_CONFIGURED',
+          message:
+            'No Groq API key is configured. Enter a session key below or set GROQ_API_KEY in .env.local on the server.',
+        });
+        return;
+      }
+      try {
+        const parsed = JSON.parse((await readBody(req)) || '{}') as {
+          model?: string;
+          messages?: unknown;
+          tools?: unknown;
+          tool_choice?: unknown;
+          temperature?: number;
+        };
+        const targetModel = parsed.model || cfg.groqModel || 'llama-3.3-70b-versatile';
+        const upstream = await postJsonIPv4(
+          'api.groq.com',
+          '/openai/v1/chat/completions',
+          { Authorization: `Bearer ${activeKey}` },
+          {
+            model: targetModel,
+            messages: parsed.messages,
+            tools: parsed.tools,
+            tool_choice: parsed.tool_choice || 'auto',
+            temperature: parsed.temperature ?? 0.2,
+          }
+        );
+        res.statusCode = upstream.status;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(upstream.body);
+      } catch (err) {
+        sendJson(res, 502, {
+          error: 'UPSTREAM_ERROR',
+          message: err instanceof Error ? err.message : 'Failed to reach Groq API.',
+        });
+      }
       return;
     }
 
@@ -88,7 +149,7 @@ function geminiProxyPlugin(apiKey: string, defaultModel: string): Plugin {
 
     const headerKeyRaw = req.headers['x-gemini-api-key'];
     const sessionKey = cleanKey(Array.isArray(headerKeyRaw) ? headerKeyRaw[0] : headerKeyRaw);
-    const activeKey = serverKey || sessionKey;
+    const activeKey = geminiServerKey || sessionKey;
 
     if (!activeKey) {
       sendJson(res, 503, {
@@ -100,8 +161,7 @@ function geminiProxyPlugin(apiKey: string, defaultModel: string): Plugin {
     }
 
     try {
-      const rawBody = await readBody(req);
-      const parsed = JSON.parse(rawBody || '{}') as {
+      const parsed = JSON.parse((await readBody(req)) || '{}') as {
         model?: string;
         contents?: unknown;
         tools?: unknown;
@@ -109,13 +169,18 @@ function geminiProxyPlugin(apiKey: string, defaultModel: string): Plugin {
         generationConfig?: unknown;
       };
 
-      const targetModel = parsed.model || defaultModel || 'gemini-3-flash-preview';
-      const upstream = await callGeminiIPv4(targetModel, activeKey, {
-        contents: parsed.contents,
-        tools: parsed.tools,
-        systemInstruction: parsed.systemInstruction,
-        generationConfig: parsed.generationConfig,
-      });
+      const targetModel = parsed.model || cfg.geminiModel || 'gemini-3-flash-preview';
+      const upstream = await postJsonIPv4(
+        'generativelanguage.googleapis.com',
+        `/v1beta/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(activeKey)}`,
+        {},
+        {
+          contents: parsed.contents,
+          tools: parsed.tools,
+          systemInstruction: parsed.systemInstruction,
+          generationConfig: parsed.generationConfig,
+        }
+      );
 
       res.statusCode = upstream.status;
       res.setHeader('Content-Type', 'application/json');
@@ -129,7 +194,7 @@ function geminiProxyPlugin(apiKey: string, defaultModel: string): Plugin {
   };
 
   return {
-    name: 'gemini-server-proxy',
+    name: 'ai-server-proxy',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         void handler(req, res, next);
@@ -144,12 +209,17 @@ function geminiProxyPlugin(apiKey: string, defaultModel: string): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
-  // Server-only env lookup (never exposed to browser client bundle)
   const env = loadEnv(mode, process.cwd(), '');
-  const apiKey = cleanKey(env.GEMINI_API_KEY || env.API_KEY);
-  const defaultModel = cleanKey(env.GEMINI_MODEL) || 'gemini-3-flash-preview';
-
   return {
-    plugins: [react(), tailwindcss(), geminiProxyPlugin(apiKey, defaultModel)],
+    plugins: [
+      react(),
+      tailwindcss(),
+      aiProxyPlugin({
+        geminiKey: cleanKey(env.GEMINI_API_KEY || env.API_KEY),
+        geminiModel: cleanKey(env.GEMINI_MODEL) || 'gemini-3-flash-preview',
+        groqKey: cleanKey(env.GROQ_API_KEY),
+        groqModel: cleanKey(env.GROQ_MODEL) || 'llama-3.3-70b-versatile',
+      }),
+    ],
   };
 });
