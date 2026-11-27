@@ -24,12 +24,24 @@ import { loadStartupData, type LoadedStartupData } from './utils/dataLoader';
 import { formatINR } from './utils/format';
 import {
   exportCollectionsJson,
+  hydrateCollectionsFromSupabase,
   loadPersistedCollections,
   parseImportedCollections,
   resetAllCollections,
   saveAllCollections,
   saveCollection,
+  syncBetUpdate,
+  syncCampaignEditDelete,
+  syncCampaignEditUpsert,
+  syncDailyEditDelete,
+  syncDailyEditUpsert,
+  syncReplaceAllToSupabase,
+  syncSettingDelete,
+  syncSettingUpsert,
+  syncTaskDelete,
+  syncTaskUpsert,
   toGCEdits,
+  type StorageMode,
 } from './utils/storage';
 
 const MIN_DATE = '2025-01-15';
@@ -74,6 +86,7 @@ export function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [collections, setCollections] = useState<PersistedCollections | null>(null);
   const [storageAvailable, setStorageAvailable] = useState(true);
+  const [storageMode, setStorageMode] = useState<StorageMode>('localStorage');
 
   const [asOf, setAsOf] = useState<string>(DEFAULT_DATE);
   const [activeTab, setActiveTab] = useState<TabId>('overview');
@@ -99,12 +112,20 @@ export function App() {
   useEffect(() => {
     let cancelled = false;
     loadStartupData()
-      .then((data) => {
+      .then(async (data) => {
         if (cancelled) return;
         const persisted = loadPersistedCollections(data.seed);
         setStartup(data);
         setCollections(persisted.collections);
         setStorageAvailable(persisted.storageAvailable);
+        setStorageMode(persisted.storageAvailable ? 'localStorage' : 'memory');
+
+        const hydrated = await hydrateCollectionsFromSupabase(data.seed);
+        if (cancelled) return;
+        if (hydrated.synced) {
+          setCollections(hydrated.collections);
+          setStorageMode('supabase');
+        }
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -179,6 +200,7 @@ export function App() {
       saveAllCollections(imported);
       setCollections(imported);
       setCreatedTaskKeys({});
+      void syncReplaceAllToSupabase(imported);
       showToast('ok', `Imported ${imported.tasks.length} tasks and ${imported.bets.length} bets.`);
     } catch (err: unknown) {
       showToast('err', err instanceof Error ? err.message : 'Could not import JSON file.');
@@ -192,6 +214,7 @@ export function App() {
     const fresh = resetAllCollections(startup.seed);
     setCollections(fresh);
     setCreatedTaskKeys({});
+    void syncReplaceAllToSupabase(fresh);
     showToast('ok', 'Reset edits to seed defaults.');
   };
 
@@ -235,6 +258,7 @@ export function App() {
     const nextTasks = [...collections.tasks, newTask];
     saveCollection('tasks', nextTasks);
     setCollections({ ...collections, tasks: nextTasks });
+    void syncTaskUpsert(newTask);
     if (pendingTaskConfirm?.findingKey) {
       const fKey = pendingTaskConfirm.findingKey;
       setCreatedTaskKeys((prev) => ({ ...prev, [fKey]: id }));
@@ -245,11 +269,17 @@ export function App() {
 
   const handleMoveTask = (taskId: string, status: TaskItem['status']) => {
     if (!collections) return;
-    const nextTasks = collections.tasks.map((t) =>
-      t._id === taskId ? { ...t, status } : t
-    );
+    let updatedTask: TaskItem | null = null;
+    const nextTasks = collections.tasks.map((t) => {
+      if (t._id === taskId) {
+        updatedTask = { ...t, status };
+        return updatedTask;
+      }
+      return t;
+    });
     saveCollection('tasks', nextTasks);
     setCollections({ ...collections, tasks: nextTasks });
+    if (updatedTask) void syncTaskUpsert(updatedTask);
   };
 
   const handleDeleteTask = (taskId: string) => {
@@ -257,6 +287,7 @@ export function App() {
     const nextTasks = collections.tasks.filter((t) => t._id !== taskId);
     saveCollection('tasks', nextTasks);
     setCollections({ ...collections, tasks: nextTasks });
+    void syncTaskDelete(taskId);
     showToast('ok', `Deleted task ${taskId}.`);
   };
 
@@ -276,6 +307,7 @@ export function App() {
     const next = [...rest, doc];
     saveCollection('settings', next);
     setCollections({ ...collections, settings: next });
+    void syncSettingUpsert(doc);
     showToast('ok', 'Saved 2027 plan assumptions (settings/forecast).');
   };
 
@@ -285,11 +317,17 @@ export function App() {
     readingDate: string | null
   ) => {
     if (!collections) return;
-    const nextBets = collections.bets.map((b) =>
-      b._id === betId ? { ...b, reading, reading_date: readingDate } : b
-    );
+    let updatedBet: (typeof collections.bets)[number] | null = null;
+    const nextBets = collections.bets.map((b) => {
+      if (b._id === betId) {
+        updatedBet = { ...b, reading, reading_date: readingDate };
+        return updatedBet;
+      }
+      return b;
+    });
     saveCollection('bets', nextBets);
     setCollections({ ...collections, bets: nextBets });
+    if (updatedBet) void syncBetUpdate(updatedBet);
     showToast(
       'ok',
       reading != null
@@ -304,6 +342,7 @@ export function App() {
     const next = [...rest, edit];
     saveCollection('campaign_edits', next);
     setCollections({ ...collections, campaign_edits: next });
+    void syncCampaignEditUpsert(edit);
     showToast('ok', `Saved campaign edit for ${edit.campaign_id}.`);
   };
 
@@ -312,6 +351,7 @@ export function App() {
     const next = collections.campaign_edits.filter((e) => e.campaign_id !== campaignId);
     saveCollection('campaign_edits', next);
     setCollections({ ...collections, campaign_edits: next });
+    void syncCampaignEditDelete(campaignId);
     showToast('ok', `Reverted campaign ${campaignId} to dataset original.`);
   };
 
@@ -327,6 +367,7 @@ export function App() {
     const next = [...collections.daily_edits, newEdit];
     saveCollection('daily_edits', next);
     setCollections({ ...collections, daily_edits: next });
+    void syncDailyEditUpsert(newEdit);
     showToast(
       'ok',
       `Added ${activityId} (${campaignId}, ${formatINR(entry.marketing_spend_inr ?? 0)}) — analytics recomputed.`
@@ -339,6 +380,7 @@ export function App() {
     const next = [...rest, edit];
     saveCollection('daily_edits', next);
     setCollections({ ...collections, daily_edits: next });
+    void syncDailyEditUpsert(edit);
     showToast('ok', `Saved daily edit ${edit.activity_id}.`);
   };
 
@@ -347,15 +389,18 @@ export function App() {
     const next = collections.daily_edits.filter((d) => d.activity_id !== activityId);
     saveCollection('daily_edits', next);
     setCollections({ ...collections, daily_edits: next });
+    void syncDailyEditDelete(activityId);
     showToast('ok', `Reverted daily row ${activityId}.`);
   };
 
   const handleSaveTargetOverride = (override: SettingsDoc) => {
     if (!collections) return;
     const rest = collections.settings.filter((s) => s._id !== 'target_override');
-    const next = [...rest, { ...override, _id: 'target_override' }];
+    const doc: SettingsDoc = { ...override, _id: 'target_override' };
+    const next = [...rest, doc];
     saveCollection('settings', next);
     setCollections({ ...collections, settings: next });
+    void syncSettingUpsert(doc);
     showToast('ok', 'Saved target overrides (settings/target_override).');
   };
 
@@ -364,6 +409,7 @@ export function App() {
     const next = collections.settings.filter((s) => s._id !== 'target_override');
     saveCollection('settings', next);
     setCollections({ ...collections, settings: next });
+    void syncSettingDelete('target_override');
     showToast('ok', 'Cleared target override; using dataset targets.');
   };
 
@@ -371,9 +417,11 @@ export function App() {
     if (!collections) return;
     const existing = collections.settings.find((s) => s._id === 'general') ?? { _id: 'general' };
     const rest = collections.settings.filter((s) => s._id !== 'general');
-    const next = [...rest, { ...existing, _id: 'general', assumed_show_rate: rate }];
+    const doc: SettingsDoc = { ...existing, _id: 'general', assumed_show_rate: rate };
+    const next = [...rest, doc];
     saveCollection('settings', next);
     setCollections({ ...collections, settings: next });
+    void syncSettingUpsert(doc);
     showToast('ok', `Updated assumed show rate to ${(rate * 100).toFixed(1)}%.`);
   };
 
@@ -396,6 +444,7 @@ export function App() {
     const nextTasks = [...collections.tasks, newTask];
     saveCollection('tasks', nextTasks);
     setCollections({ ...collections, tasks: nextTasks });
+    void syncTaskUpsert(newTask);
     showToast('ok', `Created task ${id} from AI Growth Analyst.`);
     return id;
   };
@@ -573,6 +622,7 @@ export function App() {
       <FooterBar
         dataCheck={startup?.dataCheck ?? null}
         storageAvailable={storageAvailable}
+        storageMode={storageMode}
       />
 
       <CreateTaskConfirmModal
