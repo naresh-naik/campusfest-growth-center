@@ -1,0 +1,32 @@
+{
+  "note": "Starting plan for CampusFest Bengaluru 2027, taken from the 3-slide strategy (Slides 2 and 3). Owners are the dataset's synthetic team. Readings are empty until the campaign launches.",
+  "bets": [
+    {"_id": "S1", "rank": 1, "name": "Squad Passes", "verdict": "Scale now", "owner": "Meera Iyer", "budget_inr": 175000, "hours": 400, "weeks": "W1–W12",
+     "mechanism": "Clubs and fest teams register as groups of 5+; the captain gets fast-lane entry and a reserved zone.",
+     "experiment": "Staggered college waves", "kpi": "₹ per identified person", "unit": "₹", "direction": "lower", "scale": 68, "stop": 85, "plan_value": 68,
+     "read_when": "W3 and W5", "then_scale": "Open 20 more clubs from the reserve", "then_change": "Switch to ambassador-introduced clubs; add a captain perk", "then_stop": "Freeze new clubs; captains add members", "reading": null, "reading_date": null},
+    {"_id": "S3", "rank": 2, "name": "Plus-One Ladder", "verdict": "Scale after W4 gate", "owner": "Dev Malhotra", "budget_inr": 30000, "hours": 60, "weeks": "W3–W11",
+     "mechanism": "Invite link; a sponsor-funded perk unlocks only when both friends are scanned at the gate.",
+     "experiment": "A/B: one-sided vs two-sided reward", "kpi": "k = referred people ÷ registrations", "unit": "", "direction": "higher", "scale": 0.22, "stop": 0.15, "plan_value": 0.22,
+     "read_when": "W4 and W6", "then_scale": "Ask a sponsor to fund more perks", "then_change": "Switch to the winning reward variant", "then_stop": "Move the money to S1", "reading": null, "reading_date": null},
+    {"_id": "S2", "rank": 3, "name": "Doors-Open Protocol", "verdict": "Scale now (25% holdout to D-21)", "owner": "Dev Malhotra", "budget_inr": 15000, "hours": 70, "weeks": "W4–W12",
+     "mechanism": "WhatsApp reminders, mandatory D-3 reconfirm, waitlist release and capped overbooking (replaces nurture email).",
+     "experiment": "25% randomised holdout to D-21", "kpi": "D-3 reconfirm rate", "unit": "%", "direction": "higher", "scale": 80, "stop": 65, "plan_value": 85,
+     "read_when": "D-3 (Wed 24 Mar); holdout at D-21", "then_scale": "Set overbooking = venue cap ÷ forecast show rate", "then_change": "Captain phone-tree for unreconfirmed squads", "then_stop": "Trigger the ₹99 refundable-deposit reserve", "reading": null, "reading_date": null},
+    {"_id": "S5", "rank": 4, "name": "Paid Social retarget", "verdict": "Test, capped (₹15k first)", "owner": "Arjun Verma", "budget_inr": 40000, "hours": 50, "weeks": "W2–W10",
+     "mechanism": "Retarget site visitors and lookalikes of 2025 attendees; optimise to completed registrations.",
+     "experiment": "Geo split of matched colleges", "kpi": "Forecast ₹ per attendee", "unit": "₹", "direction": "lower", "scale": 175, "stop": 275, "plan_value": 227,
+     "read_when": "After the first ₹15k (~W4)", "then_scale": "Add ₹15k from the reserve", "then_change": "Metro-corridor colleges only; new creative", "then_stop": "Redeploy the remaining ₹25k to S1/S3", "reading": null, "reading_date": null},
+    {"_id": "S4", "rank": 5, "name": "Tomorrow Pass", "verdict": "Test, one shot", "owner": "Nisha Rao", "budget_inr": 10000, "hours": 40, "weeks": "Event days",
+     "mechanism": "Day-1 visitors claim a named day-2 pass for a friend who has not registered.",
+     "experiment": "Unique pass codes", "kpi": "New-ID day-2 redemptions ÷ day-1 visitors", "unit": "%", "direction": "higher", "scale": 5, "stop": 2, "plan_value": 5,
+     "read_when": "Day 1, 16:00", "then_scale": "Repeat next edition", "then_change": "Stage announcement + sponsor perk", "then_stop": "Stop issuing passes; drop next edition", "reading": null, "reading_date": null}
+  ],
+  "tasks": [
+    {"_id": "T-001", "title": "Shortlist 120 clubs in ~60 metro-corridor colleges", "owner": "Meera Iyer", "due": "2027-01-08", "status": "todo", "bet_id": "S1", "kpi": "Clubs signed ≥ 60 by W3", "source": "plan", "notes": "Start with colleges within walking distance of Purple/Green line stations."},
+    {"_id": "T-002", "title": "Get WhatsApp utility templates approved (D-7, D-3 reconfirm, D-1, route card)", "owner": "Dev Malhotra", "due": "2027-01-22", "status": "todo", "bet_id": "S2", "kpi": "Templates live by W4", "source": "plan", "notes": ""},
+    {"_id": "T-003", "title": "Set up 25% random holdout for registrations before D-21", "owner": "Dev Malhotra", "due": "2027-01-29", "status": "todo", "bet_id": "S2", "kpi": "Holdout ≈ 490 people", "source": "plan", "notes": "One-sided α = 0.10, 80% power, MDE ≈ 4.4 pts."},
+    {"_id": "T-004", "title": "Launch S5 retarget test tranche (₹15,000) with completed-registration pixel", "owner": "Arjun Verma", "due": "2027-01-11", "status": "todo", "bet_id": "S5", "kpi": "Forecast ₹/attendee ≤ ₹175", "source": "plan", "notes": "Stop at > ₹275 after ₹15k."},
+    {"_id": "T-005", "title": "Check IPL fixtures for 27–28 Mar 2027; hold 20–21 Mar as fallback", "owner": "Kabir Shah", "due": "2027-01-06", "status": "todo", "bet_id": "", "kpi": "Date locked", "source": "plan", "notes": ""}
+  ]
+}
