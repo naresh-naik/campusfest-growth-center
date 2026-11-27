@@ -1,4 +1,3 @@
-import * as gcImport from '../engine.js';
 import type { FunnelResult, GCBaseModel, GCEngine } from '../types/gc';
 import type { SeedPayload } from './storage';
 
@@ -32,15 +31,10 @@ async function fetchJson<T>(url: string): Promise<T> {
 }
 
 function resolveEngine(): GCEngine {
-  const mod = gcImport as unknown as { default?: GCEngine } & Partial<GCEngine>;
-  const resolved =
-    window.GC ??
-    (globalThis as unknown as { GC?: GCEngine }).GC ??
-    mod.default ??
-    (typeof mod.load === 'function' ? (mod as GCEngine) : undefined);
+  const resolved = window.GC ?? (globalThis as unknown as { GC?: GCEngine }).GC;
 
   if (!resolved) {
-    throw new Error('Calculation engine (GC) failed to initialize.');
+    throw new Error('Calculation engine (window.GC) failed to initialize.');
   }
   if (!window.GC) {
     window.GC = resolved;
